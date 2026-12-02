@@ -1,0 +1,13 @@
+model,task,samples,accuracy
+textcnn,1,1000,0.569
+textcnn,2,1000,0.344
+textcnn,3,1000,0.261
+lstm,1,1000,0.501
+lstm,2,1000,0.445
+lstm,3,1000,0.439
+bilstm,1,1000,0.477
+bilstm,2,1000,0.43
+bilstm,3,1000,0.431
+transformer,1,1000,0.471
+transformer,2,1000,0.331
+transformer,3,1000,0.23
