@@ -16,6 +16,15 @@
    "best_val_epoch": 12,
    "test_accuracy": 0.4617,
    "note": "Training process was killed by a VM restart during epoch 14; best checkpoint (epoch 12) recovered from saved_models/baselines/ and the training log, then evaluated on the locked test set."
+  },
+  "baseline_bilstm": {
+   "file": "baselines/bilstm_best.keras",
+   "framework": "tensorflow-keras",
+   "params": 201670,
+   "size_mb": 2.35,
+   "best_val_epoch": 27,
+   "test_accuracy": 0.446,
+   "note": "Training process was killed by a VM restart during epoch 30; best checkpoint (epoch 27) recovered from saved_models/baselines/ and the training log, then evaluated on the locked test set."
   }
  },
  "preprocessors": {
