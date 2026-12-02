@@ -7,6 +7,15 @@
    "size_mb": 1.784,
    "best_val_epoch": 16,
    "test_accuracy": 0.3913
+  },
+  "baseline_lstm": {
+   "file": "baselines/lstm_best.keras",
+   "framework": "tensorflow-keras",
+   "params": 102086,
+   "size_mb": 1.2,
+   "best_val_epoch": 12,
+   "test_accuracy": 0.4617,
+   "note": "Training process was killed by a VM restart during epoch 14; best checkpoint (epoch 12) recovered from saved_models/baselines/ and the training log, then evaluated on the locked test set."
   }
  },
  "preprocessors": {
