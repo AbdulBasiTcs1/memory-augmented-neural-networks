@@ -1,0 +1,8 @@
+{
+ "bathroom": 0,
+ "bedroom": 1,
+ "garden": 2,
+ "hallway": 3,
+ "kitchen": 4,
+ "office": 5
+}
