@@ -26,13 +26,18 @@ from src.baselines.models import BUILDERS  # noqa: E402
 from src.metrics import compute_metrics, count_params, measure_latency_ms  # noqa: E402
 
 SEED = 42
-BATCH_SIZE = 32
+# Batch 64 for all four models equally: this VM is CPU-only, and 64 keeps the
+# four runs identical to each other while roughly halving wall-clock time
+# versus 32. Architectures, data, optimizer and stopping rule are unchanged.
+BATCH_SIZE = 64
 MAX_EPOCHS = 30
 PATIENCE = 5
 PROCESSED = ROOT / "data" / "processed"
 PREP = ROOT / "saved_models" / "preprocessors"
 BASELINES_DIR = ROOT / "saved_models" / "baselines"
 MANIFEST = ROOT / "saved_models" / "weights_manifest.json"
+HISTORY_DIR = ROOT / "experiments" / "histories"
+PREDICTION_DIR = ROOT / "experiments" / "predictions"
 
 
 def load_split(name):
@@ -48,13 +53,27 @@ def main(names=None):
     x_train, y_train = load_split("train")
     x_val, y_val = load_split("val")
     x_test, y_test = load_split("test")
+    test_tasks = np.load(PROCESSED / "test.npz")["tasks"]
+    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    PREDICTION_DIR.mkdir(parents=True, exist_ok=True)
 
     manifest = {"models": {}}
     if MANIFEST.exists():
         manifest = json.loads(MANIFEST.read_text())
         manifest.setdefault("models", {})
 
+    # Keep rows from earlier runs of the other models, so training the models
+    # one at a time still produces one complete benchmark table at the end.
     rows = []
+    table_path = ROOT / "experiments" / "lab3_baselines_table.csv"
+    if table_path.exists():
+        import pandas as pd
+
+        existing = pd.read_csv(table_path)
+        if "model" in existing.columns and len(existing) and existing[
+            "model"
+        ].notna().all():
+            rows = existing.to_dict("records")
     for name in names or list(BUILDERS):
         print(f"\n=== Training baseline: {name} ===")
         model = BUILDERS[name](
@@ -84,10 +103,20 @@ def main(names=None):
             verbose=2,
         )
         best_epoch = int(np.argmax(history.history["val_accuracy"])) + 1
+        (HISTORY_DIR / f"{name}_history.json").write_text(
+            json.dumps(
+                {k: [float(v) for v in vals] for k, vals in history.history.items()},
+                indent=1,
+            )
+        )
 
         best = keras.models.load_model(ckpt)
         probs = best.predict(x_test, batch_size=BATCH_SIZE, verbose=0)
         preds = probs.argmax(axis=1)
+        np.savez_compressed(
+            PREDICTION_DIR / f"{name}_test_predictions.npz",
+            y_true=y_test, y_pred=preds, y_prob=probs, tasks=test_tasks,
+        )
         metrics = compute_metrics(
             y_test, preds, y_prob=probs, num_classes=len(class_map)
         )
@@ -105,25 +134,27 @@ def main(names=None):
             "best_val_epoch": best_epoch,
             "test_accuracy": round(metrics["accuracy"], 4),
         }
-        rows.append(
-            {
-                "model": name, "params": params,
-                "accuracy": round(metrics["accuracy"], 4),
-                "precision_macro": round(metrics["precision_macro"], 4),
-                "recall_macro": round(metrics["recall_macro"], 4),
-                "f1_macro": round(metrics["f1_macro"], 4),
-                "roc_auc_ovr": metrics.get("roc_auc_ovr"),
-                "latency_ms_per_sample": round(latency, 3),
-            }
-        )
-        print(name, rows[-1])
+        row = {
+            "model": name, "params": params,
+            "accuracy": round(metrics["accuracy"], 4),
+            "precision_macro": round(metrics["precision_macro"], 4),
+            "recall_macro": round(metrics["recall_macro"], 4),
+            "f1_macro": round(metrics["f1_macro"], 4),
+            "roc_auc_ovr": metrics.get("roc_auc_ovr"),
+            "latency_ms_per_sample": round(latency, 3),
+        }
+        rows = [r for r in rows if r["model"] != name] + [row]
+        rows.sort(key=lambda r: list(BUILDERS).index(r["model"]))
+        print(name, row)
 
-    MANIFEST.write_text(json.dumps(manifest, indent=1))
-    import pandas as pd
+        # Persist after every model, so a long CPU run never loses a
+        # finished model's manifest entry or benchmark row.
+        MANIFEST.write_text(json.dumps(manifest, indent=1))
+        import pandas as pd
 
-    out = ROOT / "experiments" / "lab3_baselines_table.csv"
-    pd.DataFrame(rows).to_csv(out, index=False)
-    print(f"\nBenchmark table: {out}")
+        pd.DataFrame(rows).to_csv(table_path, index=False)
+
+    print(f"\nBenchmark table: {table_path}")
     print(f"Manifest updated: {MANIFEST}")
 
 

@@ -16,7 +16,7 @@ dataset:
 
 training:
   embedding_dim: 64
-  batch_size: 32
+  batch_size: 64            # raised from 32 for CPU training time, identical for all models
   max_epochs: 30
   early_stopping_patience: 5
   optimizer: adam
