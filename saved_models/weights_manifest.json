@@ -25,6 +25,15 @@
    "best_val_epoch": 27,
    "test_accuracy": 0.446,
    "note": "Training process was killed by a VM restart during epoch 30; best checkpoint (epoch 27) recovered from saved_models/baselines/ and the training log, then evaluated on the locked test set."
+  },
+  "baseline_transformer": {
+   "file": "baselines/transformer_best.keras",
+   "framework": "tensorflow-keras",
+   "params": 75910,
+   "size_mb": 0.946,
+   "best_val_epoch": 22,
+   "test_accuracy": 0.344,
+   "note": "Retrained under the fixed builder (tracked positional embedding, registered custom layers). Training was killed by a VM restart during epoch 27, after the best checkpoint had been saved; checkpoint verified against the training log and evaluated on the locked test set. Reloading requires importing src.baselines.models so the custom layers register."
   }
  },
  "preprocessors": {
