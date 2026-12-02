@@ -1,1 +1,2 @@
 model,params,accuracy,precision_macro,recall_macro,f1_macro,roc_auc_ovr,latency_ms_per_sample
+textcnn,151238,0.3913,0.3949,0.3866,0.3873,0.7878245976117418,104.403

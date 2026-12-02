@@ -1,1 +1,21 @@
-{"models":{},"preprocessors":{"class_map":"preprocessors/class_map.json","dataset_stats":"preprocessors/dataset_stats.json","split_indices":"preprocessors/split_indices.json","vocab":"preprocessors/vocab.json"},"project":"Memory Augmented Neural Networks, bAbI story QA","seed":42,"test_set":"official bAbI en-10k test, Tasks 1-3, locked"}
+{
+ "models": {
+  "baseline_textcnn": {
+   "file": "baselines/textcnn_best.keras",
+   "framework": "tensorflow-keras",
+   "params": 151238,
+   "size_mb": 1.784,
+   "best_val_epoch": 16,
+   "test_accuracy": 0.3913
+  }
+ },
+ "preprocessors": {
+  "class_map": "preprocessors/class_map.json",
+  "dataset_stats": "preprocessors/dataset_stats.json",
+  "split_indices": "preprocessors/split_indices.json",
+  "vocab": "preprocessors/vocab.json"
+ },
+ "project": "Memory Augmented Neural Networks, bAbI story QA",
+ "seed": 42,
+ "test_set": "official bAbI en-10k test, Tasks 1-3, locked"
+}
