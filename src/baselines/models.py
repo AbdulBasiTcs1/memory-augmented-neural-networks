@@ -112,6 +112,12 @@ class AddPositionalEmbedding(layers.Layer):
             max_len, embedding_dim, name="pos_embedding"
         )
 
+    def build(self, input_shape):
+        # Build the sublayer now: without this, deserialization finds
+        # pos_embedding unbuilt and refuses to assign its saved weights.
+        self.pos_embedding.build((None,))
+        super().build(input_shape)
+
     def call(self, x):
         positions = tf.range(start=0, limit=tf.shape(x)[1], delta=1)
         return x + self.pos_embedding(positions)
