@@ -110,7 +110,10 @@ def main(names=None):
             )
         )
 
-        best = keras.models.load_model(ckpt)
+        # safe_mode=False: the Transformer baseline contains Lambda layers,
+        # which Keras 3 refuses to deserialize in safe mode. The checkpoint
+        # is this project's own artifact, produced by the fit() above.
+        best = keras.models.load_model(ckpt, safe_mode=False)
         probs = best.predict(x_test, batch_size=BATCH_SIZE, verbose=0)
         preds = probs.argmax(axis=1)
         np.savez_compressed(
