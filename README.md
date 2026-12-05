@@ -28,7 +28,7 @@ for the terminal viva (Week 3).
 |---|---|---|
 | Lab 3, Week 1 | v1.0-lab3 | 4 literature backed baselines, saved weights, benchmark and gap analysis. DONE |
 | Lab 4, Week 2 | v2.0-lab4 | Proposed multi hop memory network, ablation study, unified comparison, src/inference.py. DONE |
-| Terminal, Week 3 | v3.0-terminal | Web app with live Baseline vs Proposed switcher, confidence, latency and memory attention explanation |
+| Terminal, Week 3 | v3.0-terminal | Web app with live Baseline vs Proposed switcher, confidence, latency and memory attention explanation. DONE |
 
 ## Baselines (Lab 3)
 
@@ -59,6 +59,49 @@ label smoothing gains 0.0083, so the smoothing claim is honestly
 withdrawn for this benchmark. Full write-up in
 docs/Lab4_Technical_Report.pdf.
 
+## Web app (Terminal, Week 3)
+
+One command, from the repo root:
+
+```bash
+pip install -r requirements.txt
+python -m app.main
+```
+
+Then open http://127.0.0.1:8000 in a browser. The app loads the saved
+checkpoints, so there is no training step, and it works fully offline:
+Three.js and Chart.js are vendored, and the chat guide uses no API.
+
+What is inside:
+
+- Hero with a 3D neural network scene (Three.js). After a run, the
+  scene is driven by the proposed model's real attention weights for
+  that story, hop by hop, not by a decoration animation.
+- Playground: real test story chips or your own story, a Proposed vs
+  Baseline LSTM switcher with a compare mode, prediction, confidence
+  and latency for each model.
+- Explainability: per sentence attention highlighting and bars, synced
+  with the 3D scene, plus a Hop Replay that steps hop 1, 2, 3 with a
+  plain language narration generated from that run's real weights.
+- Challenge Mode: real Task 2 and Task 3 test stories where the LSTM
+  fails and the proposed model succeeds, run live on the card.
+- What If editor: change a location word in a sample story and watch
+  both models, and the attention, move with the edit.
+- Results dashboard: accuracy, per task and ablation charts plus the
+  full table, read from experiments/*.csv on every load.
+- Architecture Explorer: every stage of the proposed model with its
+  real tensor shapes from the design brief, explained in plain words.
+- Project guide chat widget: an offline retrieval engine over
+  app/chatbot_facts.json, generated from the benchmark CSVs by
+  app/build_chatbot_facts.py. It answers only from verified project
+  facts and says so when a question is outside them.
+- Explainability report download: a clean HTML report of any run,
+  with both models' answers and the top supporting sentence.
+
+Endpoints: POST /api/predict (model: proposed or lstm), GET
+/api/samples, GET /api/challenges, GET /api/results, POST /api/chat.
+Smoke tests: python -m pytest tests/test_webapp.py
+
 ## Repository structure
 
 ```
@@ -72,6 +115,11 @@ src/train_proposed.py          train the proposed model, fill the manifest and i
 src/ablation_study.py          Module 5: ablation variants A to D
 src/inference.py               Module 6: ModelPredictor with attention explanation
 src/lab4_results.py            Lab 4 master comparison, per-task table, failure cases
+app/main.py                    Terminal web app: FastAPI server and endpoints
+app/services.py                model loading, LSTM predictor, samples, results from CSVs
+app/chatbot.py                 offline retrieval engine for the project guide widget
+app/build_chatbot_facts.py     builds app/chatbot_facts.json from the experiments CSVs
+app/static/                    single page frontend (hero 3D scene, playground, replay, challenges, what-if, dashboard, explorer, chat)
 saved_models/preprocessors/    vocab.json, class_map.json, split_indices.json, dataset_stats.json
 saved_models/baselines/        best weights of the 4 baselines
 saved_models/weights_manifest.json  file, params, size, best epoch for every stored model
