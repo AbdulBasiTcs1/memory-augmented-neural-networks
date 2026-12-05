@@ -1,0 +1,305 @@
+{
+ "generated_from": [
+  "experiments/lab4_master_comparison.csv",
+  "experiments/lab4_per_task_accuracy.csv",
+  "experiments/lab4_ablation_table.csv",
+  "saved_models/preprocessors/dataset_stats.json"
+ ],
+ "fallback": "I do not know that yet. I only answer from the verified facts of this project. I can answer about: the results of all five models, the per task scores, the architecture and the hops, the attention explanation, the ablation study including the honest label smoothing result, the dataset and splits, the failure cases, and how to run this app.",
+ "topics": [
+  "ablation",
+  "architecture",
+  "concepts",
+  "dataset",
+  "explainability",
+  "greeting",
+  "project",
+  "results",
+  "using the app"
+ ],
+ "facts": [
+  {
+   "id": "greeting",
+   "topic": "greeting",
+   "keywords": [
+    "hello",
+    "hi",
+    "hey",
+    "salam"
+   ],
+   "answer": "Hello. I am the project guide for this Memory Augmented Neural Networks project. Ask me about the results, the model architecture, the ablation study, the dataset, or the attention explanation."
+  },
+  {
+   "id": "headline_results",
+   "topic": "results",
+   "keywords": [
+    "result",
+    "results",
+    "accuracy",
+    "score",
+    "best model",
+    "who won",
+    "headline",
+    "performance"
+   ],
+   "answer": "The proposed memory network is the best model. It scored 87.27% accuracy on the locked test set of 3,000 stories, with Macro F1 87.20% and ROC-AUC 0.9860. The best baseline, the LSTM, scored 46.17%. That is a gap of 41.10 points, and the proposed model uses only 12,230 parameters against the LSTM's 102,086."
+  },
+  {
+   "id": "model_textcnn",
+   "topic": "results",
+   "keywords": [
+    "textcnn",
+    "cnn",
+    "convolution"
+   ],
+   "answer": "The TextCNN scored 39.13% accuracy on the locked test set, with Macro F1 38.73%, ROC-AUC 0.7878 and 151,238 parameters. Its per task accuracy is Task 1 56.90%, Task 2 34.40% and Task 3 26.10%."
+  },
+  {
+   "id": "model_lstm",
+   "topic": "results",
+   "keywords": [
+    "lstm"
+   ],
+   "answer": "The LSTM scored 46.17% accuracy on the locked test set, with Macro F1 46.14%, ROC-AUC 0.8416 and 102,086 parameters. Its per task accuracy is Task 1 50.10%, Task 2 44.50% and Task 3 43.90%. It is the strongest of the four baselines."
+  },
+  {
+   "id": "model_bilstm",
+   "topic": "results",
+   "keywords": [
+    "bilstm",
+    "bidirectional"
+   ],
+   "answer": "The BiLSTM scored 44.60% accuracy on the locked test set, with Macro F1 44.31%, ROC-AUC 0.8234 and 201,670 parameters. Its per task accuracy is Task 1 47.70%, Task 2 43.00% and Task 3 43.10%. It has the most parameters of all five models, and it still scored below the plain LSTM on the test set, which is a sign of overfitting."
+  },
+  {
+   "id": "model_transformer",
+   "topic": "results",
+   "keywords": [
+    "transformer"
+   ],
+   "answer": "The Transformer scored 34.40% accuracy on the locked test set, with Macro F1 34.13%, ROC-AUC 0.7448 and 75,910 parameters. Its per task accuracy is Task 1 47.10%, Task 2 33.10% and Task 3 23.00%."
+  },
+  {
+   "id": "model_proposed",
+   "topic": "results",
+   "keywords": [
+    "proposed",
+    "memory network result",
+    "your model"
+   ],
+   "answer": "The proposed memory network scored 87.27% accuracy on the locked test set, with Macro F1 87.20%, ROC-AUC 0.9860 and 12,230 parameters. Its per task accuracy is Task 1 100.00%, Task 2 81.30% and Task 3 80.50%."
+  },
+  {
+   "id": "per_task",
+   "topic": "results",
+   "keywords": [
+    "per task",
+    "task 1",
+    "task 2",
+    "task 3",
+    "tasks"
+   ],
+   "answer": "Per task accuracy on the locked test set. Proposed memory network: Task 1 100.00%, Task 2 81.30%, Task 3 80.50%. LSTM: Task 1 50.10%, Task 2 44.50%, Task 3 43.90%. The baselines get worse as the task needs more supporting facts. The memory network stays strong, which is the whole point of the design."
+  },
+  {
+   "id": "architecture",
+   "topic": "architecture",
+   "keywords": [
+    "architecture",
+    "how does the model work",
+    "structure",
+    "how it works",
+    "design",
+    "layers"
+   ],
+   "answer": "The proposed model is a multi hop external memory network. The story stays as 50 separate memory sentences, each embedded into 64 numbers with a positional encoding, in two copies called memory A and memory C. The question is embedded into a 64 number vector. Then the model reads the memory 3 times. Each read is called a hop: the question vector scores every sentence, the best matching sentences are read out of memory C, and the question vector is updated with a residual connection and layer normalization, u equals LayerNorm of u plus o. After 3 hops, a small classifier picks one of the 6 location answers."
+  },
+  {
+   "id": "why_multihop",
+   "topic": "architecture",
+   "keywords": [
+    "hop",
+    "hops",
+    "multi hop",
+    "multihop",
+    "why three",
+    "chaining",
+    "chain"
+   ],
+   "answer": "One hop can find one fact. Task 2 needs two supporting facts chained together, and Task 3 needs three, so the model reads the memory 3 times and updates its question vector after every read. The ablation proves it: with only 1 hop, accuracy falls from 87.27% to 59.27%, a drop of 28.00 points. Multi hop reading is the single biggest reason the proposed model wins."
+  },
+  {
+   "id": "attention_explanation",
+   "topic": "explainability",
+   "keywords": [
+    "attention",
+    "explain",
+    "explanation",
+    "xai",
+    "supporting fact",
+    "highlight",
+    "why did the model"
+   ],
+   "answer": "At every hop the model gives each of the 50 memory sentences a weight, and the weights add up to 1. The sentence with the highest weight in the final hop is the fact the model based its answer on. This app shows those real weights three ways: the highlighted sentences, the attention bars, and the 3D network in the hero, which is driven by the same weights hop by hop. The LSTM baseline has no attention, so it cannot explain itself this way."
+  },
+  {
+   "id": "ablation_overall",
+   "topic": "ablation",
+   "keywords": [
+    "ablation",
+    "variants",
+    "variant"
+   ],
+   "answer": "The ablation study changes one part of the model at a time and retrains. Full model: 87.27%. Only 1 hop instead of 3: 59.27%. No residual and no layer normalization: 85.73%. No label smoothing: 88.10%. So the ranking is clear: multi hop reading matters most, the stabilized update helps a little, and label smoothing did not help at all on this benchmark."
+  },
+  {
+   "id": "ablation_layernorm",
+   "topic": "ablation",
+   "keywords": [
+    "layernorm",
+    "layer norm",
+    "residual",
+    "normalization"
+   ],
+   "answer": "Removing the residual connection and layer normalization from every hop drops accuracy from 87.27% to 85.73%. The update u equals LayerNorm of u plus o keeps the question vector stable across the 3 hops, so later hops still read the memory with a clean vector."
+  },
+  {
+   "id": "label_smoothing",
+   "topic": "ablation",
+   "keywords": [
+    "label smoothing",
+    "smoothing"
+   ],
+   "answer": "Honest finding: label smoothing did not help on this benchmark. The variant trained without it scored 88.10%, slightly above the full model at 87.27%. The model barely overfits here, because early stopping and best checkpoint selection already control it, so the smoothing had nothing to fix. The claim is withdrawn in the Lab 4 report. An ablation that disagrees with you is still a result."
+  },
+  {
+   "id": "dataset",
+   "topic": "dataset",
+   "keywords": [
+    "dataset",
+    "babi",
+    "data",
+    "split",
+    "splits",
+    "train",
+    "test set",
+    "vocabulary",
+    "seed"
+   ],
+   "answer": "The dataset is bAbI en-10k, Tasks 1, 2 and 3, where a story needs 1, 2 or 3 supporting facts. The official test set is locked: 3,000 stories, opened only for the final benchmark. The official train set is split into 27,000 training and 3,000 validation stories with seed 42. The tokenizer is fitted on the training split only, so nothing leaks. The vocabulary has 39 words, the answer is one of 6 locations, and every model sees only the most recent 50 sentences of a story."
+  },
+  {
+   "id": "why_baselines_fail",
+   "topic": "results",
+   "keywords": [
+    "why do baselines fail",
+    "bottleneck",
+    "fixed vector",
+    "baseline problem",
+    "gap"
+   ],
+   "answer": "All four baselines squeeze the whole story into one fixed vector before answering. The exact supporting fact gets lost in that squeeze, and the loss grows with the number of facts. TextCNN falls from 56.90% on Task 1 to 26.10% on Task 3, and the Transformer falls from 47.10% to 23.00%. The proposed model never squeezes the story: it keeps the sentences as memory and reads the fact it needs."
+  },
+  {
+   "id": "parameters",
+   "topic": "results",
+   "keywords": [
+    "parameter",
+    "parameters",
+    "size",
+    "how big",
+    "smaller"
+   ],
+   "answer": "The proposed memory network has 12,230 parameters. The LSTM has 102,086, the BiLSTM 201,670, the TextCNN 151,238 and the Transformer 75,910. The smallest model wins by a wide margin, because the win comes from the memory structure, not from size."
+  },
+  {
+   "id": "latency",
+   "topic": "results",
+   "keywords": [
+    "latency",
+    "speed",
+    "fast",
+    "slow",
+    "time"
+   ],
+   "answer": "On the benchmark machine the proposed model answers in about 105 ms per sample, inside the same band as the baselines (the LSTM is about 107 ms). The live latency shown in the playground is measured on this machine for your exact story, so it can differ a little from the benchmark number."
+  },
+  {
+   "id": "confidence",
+   "topic": "concepts",
+   "keywords": [
+    "confidence",
+    "probability",
+    "softmax",
+    "sure"
+   ],
+   "answer": "The confidence is the softmax probability the model gives to the answer it picked, between 0 and 1. A confidence of 0.94 means the model put 94 percent of its belief on that one location out of the 6. High confidence is not a guarantee: in the failure cases the model was sometimes confident and wrong, because its attention landed on a plausible but wrong sentence."
+  },
+  {
+   "id": "failure_cases",
+   "topic": "results",
+   "keywords": [
+    "failure",
+    "failures",
+    "mistakes",
+    "wrong",
+    "errors",
+    "when does it fail"
+   ],
+   "answer": "The report studies 5 real failure cases from the locked test set. The pattern is attention selection error: the correct sentences are inside the memory window, but the final hop puts its biggest weight on a plausible sentence that is not a supporting fact, and the classifier answers from that wrong fact. It is not a capacity problem, because the model is right on most stories of the same tasks. You can see the same thing live in Challenge Mode and in the Hop Replay."
+  },
+  {
+   "id": "difference",
+   "topic": "architecture",
+   "keywords": [
+    "difference",
+    "different",
+    "compare",
+    "versus",
+    "vs"
+   ],
+   "answer": "The LSTM reads the story as one flat sequence and must remember everything inside a single vector. The proposed model keeps the story as 50 separate memory sentences and reads them 3 times with attention, updating its question vector after every read. Same data, same splits, same rules: the only change is the memory, and accuracy moves from 46.17% to 87.27%."
+  },
+  {
+   "id": "run_app",
+   "topic": "using the app",
+   "keywords": [
+    "run",
+    "start",
+    "install",
+    "use the app",
+    "how to run",
+    "command"
+   ],
+   "answer": "From the project folder, install the requirements with pip install -r requirements.txt, then run: python -m app.main. Open http://127.0.0.1:8000 in a browser. The app loads the saved model weights, so there is no training step and it works fully offline."
+  },
+  {
+   "id": "app_features",
+   "topic": "using the app",
+   "keywords": [
+    "features",
+    "what can i do",
+    "challenge mode",
+    "what if",
+    "replay",
+    "report",
+    "explorer"
+   ],
+   "answer": "Things to try on this page: run the same story on both models in the playground, watch the Hop Replay to see the attention move across the 3 hops, open Challenge Mode for hard stories where the LSTM fails and the memory network succeeds, use the What If editor to change one fact in a story and watch the answer change, download an explainability report for any run, and open the Architecture Explorer for the viva explanation of every stage."
+  },
+  {
+   "id": "project_info",
+   "topic": "project",
+   "keywords": [
+    "who made",
+    "course",
+    "aic380",
+    "project",
+    "university",
+    "student",
+    "viva"
+   ],
+   "answer": "This is the AIC380 semester project, Artificial Neural Networks and Deep Learning, at COMSATS University Islamabad, Attock Campus, instructor Maryam Bibi, built by Abdul Basit. Lab 3 built and benchmarked the four baselines, Lab 4 built the proposed memory network and the ablation study, and this web app is the Terminal, Week 3. The full code and reports are in the public GitHub repository, releases v1.0-lab3, v2.0-lab4 and v3.0-terminal."
+  }
+ ]
+}
