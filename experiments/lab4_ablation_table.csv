@@ -1,0 +1,5 @@
+variant,change,params,accuracy,precision_macro,recall_macro,f1_macro,roc_auc_ovr,latency_ms_per_sample,delta_accuracy_vs_full,delta_f1_vs_full
+A,"full proposed (3 hops, residual + LayerNorm, label smoothing 0.1)",12230,0.8727,0.8723,0.872,0.872,0.9859727155295532,105.051,0.0,0.0
+B,1 hop instead of 3 (no multi-hop),11974,0.5927,0.6011,0.5897,0.592,0.9027247947434613,108.812,-0.28,-0.28
+C,plain u = u + o (no residual LayerNorm),11846,0.8573,0.8575,0.857,0.8569,0.9828594123134456,85.509,-0.0154,-0.0151
+D,no label smoothing (standard crossentropy),12230,0.881,0.8815,0.8796,0.8803,0.9888519039166418,80.81,0.0083,0.0083

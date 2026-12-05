@@ -43,6 +43,33 @@
    "best_val_epoch": 30,
    "test_accuracy": 0.8727,
    "note": "Lab 4 proposed multi-hop memory network (3 hops, residual + LayerNorm, label smoothing 0.1). Reloading requires importing src.proposed_model so the registered custom layers are available; the checkpoint then loads with a plain load_model call and reproduces its recorded test accuracy exactly (asserted in training)."
+  },
+  "ablation_b_1hop": {
+   "file": "ablations/b_1hop_best.keras",
+   "framework": "tensorflow-keras",
+   "params": 11974,
+   "size_mb": 0.183,
+   "best_val_epoch": 13,
+   "test_accuracy": 0.5927,
+   "note": "Lab 4 ablation B: 1 hop instead of 3 (no multi-hop). Reloading requires importing src.proposed_model so the registered custom layers are available; the checkpoint then loads with a plain load_model call and reproduces its recorded test accuracy exactly (asserted in training)."
+  },
+  "ablation_c_no_layernorm": {
+   "file": "ablations/c_no_layernorm_best.keras",
+   "framework": "tensorflow-keras",
+   "params": 11846,
+   "size_mb": 0.183,
+   "best_val_epoch": 20,
+   "test_accuracy": 0.8573,
+   "note": "Lab 4 ablation C: plain u = u + o (no residual LayerNorm). Reloading requires importing src.proposed_model so the registered custom layers are available; the checkpoint then loads with a plain load_model call and reproduces its recorded test accuracy exactly (asserted in training)."
+  },
+  "ablation_d_no_label_smoothing": {
+   "file": "ablations/d_no_label_smoothing_best.keras",
+   "framework": "tensorflow-keras",
+   "params": 12230,
+   "size_mb": 0.199,
+   "best_val_epoch": 28,
+   "test_accuracy": 0.881,
+   "note": "Lab 4 ablation D: no label smoothing (standard crossentropy). Reloading requires importing src.proposed_model so the registered custom layers are available; the checkpoint then loads with a plain load_model call and reproduces its recorded test accuracy exactly (asserted in training)."
   }
  },
  "preprocessors": {
