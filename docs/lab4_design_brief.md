@@ -1,8 +1,9 @@
 # Lab 4 Design Brief: Proposed Multi-Hop Memory Network
 
-Status: DESIGN ONLY, for Abdul to lock before building. Nothing here is
-trained or claimed as a result. Every target below is measured against the
-real Lab 3 benchmark (release v1.0-lab3).
+Status: LOCKED by Abdul on 2026-12-05. Build started the same day.
+Nothing in this brief is itself a result: every number claimed for Lab 4
+comes from the trained artifacts and the locked test set, measured against
+the real Lab 3 benchmark (release v1.0-lab3).
 
 ## Where Lab 3 left us
 
