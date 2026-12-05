@@ -1,0 +1,2 @@
+model,params,accuracy,precision_macro,recall_macro,f1_macro,roc_auc_ovr,latency_ms_per_sample
+proposed,12230,0.8727,0.8723,0.872,0.872,0.9859727155295532,105.051
