@@ -2,9 +2,198 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Memory Augmented Neural Networks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Augmented Neural Networks: Terminal App</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/vendor/three.min.js"></script>
+<script src="/static/vendor/chart.umd.min.js"></script>
 </head>
 <body>
-<p>Loading the Terminal app.</p>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">M</span>
+    <div>
+      <strong>Memory Augmented Neural Networks</strong>
+      <span class="brand-sub">AIC380 Terminal, Week 3: Baseline vs Proposed, live</span>
+    </div>
+  </div>
+  <nav>
+    <a href="#playground">Playground</a>
+    <a href="#explain">Explainability</a>
+    <a href="#challenges">Challenge Mode</a>
+    <a href="#whatif">What If</a>
+    <a href="#results">Results</a>
+    <a href="#architecture">Architecture</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="hero-text">
+    <h1>The story stays in memory.<br>The model reads the fact it needs.</h1>
+    <p class="hero-lead">
+      Four baselines squeeze a whole story into one fixed vector and lose the
+      supporting fact. The proposed multi hop memory network keeps the story
+      as 50 memory sentences and reads it three times with attention. Run both
+      models on the same story below and watch the difference, live.
+    </p>
+    <div class="stat-chips" id="statChips">
+      <div class="chip"><span class="chip-label">Proposed accuracy</span><strong id="chipProposed">loading</strong></div>
+      <div class="chip"><span class="chip-label">Best baseline, LSTM</span><strong id="chipLstm">loading</strong></div>
+      <div class="chip"><span class="chip-label">Proposed parameters</span><strong id="chipParams">loading</strong></div>
+      <div class="chip"><span class="chip-label">Proposed Task 3</span><strong id="chipTask3">loading</strong></div>
+    </div>
+    <p class="hero-note">All numbers come from the locked test set of 3,000 stories, read from the project benchmark files.</p>
+  </div>
+  <div class="hero-3d">
+    <div id="scene3d"></div>
+    <div class="scene-bar">
+      <span id="sceneLabel">Live preview scene. Run a story and this becomes the model's real attention.</span>
+      <div class="hop-buttons" role="group" aria-label="Hop selector">
+        <button data-hop="0" class="hop-btn">Hop 1</button>
+        <button data-hop="1" class="hop-btn">Hop 2</button>
+        <button data-hop="2" class="hop-btn active">Hop 3</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main>
+
+<section id="playground" class="panel">
+  <h2>Playground: run both models on your story</h2>
+  <p class="section-lead">Pick a real test story, write your own, then run the proposed memory network, the LSTM baseline, or both side by side.</p>
+  <div class="chips" id="sampleChips"></div>
+  <label class="field-label" for="storyInput">Story, one fact per sentence</label>
+  <textarea id="storyInput" rows="7" spellcheck="false"></textarea>
+  <label class="field-label" for="questionInput">Question</label>
+  <input id="questionInput" type="text" placeholder="Where is Mary?">
+  <div class="run-row">
+    <div class="segmented" role="group" aria-label="Model choice">
+      <button data-model="proposed" class="seg-btn active">Proposed</button>
+      <button data-model="lstm" class="seg-btn">Baseline LSTM</button>
+      <button data-model="both" class="seg-btn">Compare both</button>
+    </div>
+    <button id="runBtn" class="primary-btn">Run</button>
+    <button id="reportBtn" class="ghost-btn" disabled>Download explainability report</button>
+  </div>
+  <div id="runWarnings" class="warnings"></div>
+  <div id="runError" class="error-box" hidden></div>
+  <div id="resultCards" class="result-cards"></div>
+</section>
+
+<section id="explain" class="panel">
+  <h2>Explainability: watch the model think, hop by hop</h2>
+  <p class="section-lead">
+    At every hop the proposed model gives each memory sentence a weight, and the weights add up to 1.
+    The sentence with the highest weight in the final hop is the fact the answer is based on.
+    The LSTM baseline has no attention, so it cannot explain itself this way.
+  </p>
+  <div class="replay-row">
+    <button id="replayPlay" class="primary-btn">Play hop replay</button>
+    <button id="replayStep" class="ghost-btn">Step to next hop</button>
+    <div class="hop-dots"><span class="dot" data-dot="0"></span><span class="dot" data-dot="1"></span><span class="dot" data-dot="2"></span></div>
+    <span id="replayState" class="replay-state">Run the proposed model to enable the replay.</span>
+  </div>
+  <p id="hopNarration" class="narration"></p>
+  <div id="sentenceList" class="sentence-list">
+    <p class="empty-note">No run yet. The sentences of your story will appear here with their attention weights.</p>
+  </div>
+</section>
+
+<section id="challenges" class="panel">
+  <h2>Challenge Mode: hard stories the baseline gets wrong</h2>
+  <p class="section-lead">
+    These are real Task 2 and Task 3 stories from the locked test set, found from the recorded test
+    predictions: the LSTM baseline answers them wrong and the proposed memory network answers them right.
+    Press the button on a card to run both models live and see the contrast yourself.
+  </p>
+  <div id="challengeGrid" class="challenge-grid"></div>
+</section>
+
+<section id="whatif" class="panel">
+  <h2>What If editor: change one fact, watch the answer change</h2>
+  <p class="section-lead">
+    Load a sample story, change a location word in any sentence, or edit a sentence directly, then run
+    both models again. If the model truly reads the story, its answer and its attention must move with your edit.
+  </p>
+  <div class="whatif-controls">
+    <label class="field-label" for="whatifSelect">Sample story</label>
+    <select id="whatifSelect"></select>
+    <span id="whatifQuestion" class="whatif-question"></span>
+  </div>
+  <div id="whatifEditor" class="whatif-editor"></div>
+  <div class="run-row">
+    <button id="whatifRun" class="primary-btn">Run edited story</button>
+    <span id="whatifStatus" class="replay-state"></span>
+  </div>
+  <div id="whatifResults" class="whatif-results"></div>
+</section>
+
+<section id="results" class="panel">
+  <h2>Results dashboard: the locked benchmark</h2>
+  <p class="section-lead">Read live from the project benchmark files on every load. Same splits, same rules, best checkpoint only, for every model.</p>
+  <div class="chart-grid">
+    <div class="chart-box">
+      <h3>Test accuracy, all five models</h3>
+      <canvas id="chartAccuracy"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Accuracy per task</h3>
+      <canvas id="chartPerTask"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Ablation study: accuracy change against the full model</h3>
+      <canvas id="chartAblation"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Full benchmark table</h3>
+      <div id="resultsTable" class="results-table"></div>
+    </div>
+  </div>
+</section>
+
+<section id="architecture" class="panel">
+  <h2>Architecture Explorer: the viva explanation, built in</h2>
+  <p class="section-lead">Click or hover any stage of the proposed model to read what it does, in plain language, with the real tensor shapes from the design brief.</p>
+  <div id="archFlow" class="arch-flow"></div>
+  <div id="archDetail" class="arch-detail">
+    <h3 id="archDetailTitle">Pick a stage</h3>
+    <p id="archDetailShape" class="arch-shape"></p>
+    <p id="archDetailText">Every stage of the proposed multi hop memory network, in the order the data flows through it.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>
+    AIC380, Artificial Neural Networks and Deep Learning, COMSATS University Islamabad, Attock Campus.
+    Instructor: Maryam Bibi. Built by Abdul Basit.
+    Lab 3: baselines. Lab 4: proposed memory network and ablation. Terminal: this app.
+  </p>
+  <p>Benchmark numbers are read from the experiments files of the project repository. The chat guide answers only from those verified facts.</p>
+</footer>
+
+<button id="chatToggle" class="chat-toggle">Ask the project guide</button>
+<div id="chatPanel" class="chat-panel" hidden>
+  <div class="chat-head">
+    <div>
+      <strong>Project guide</strong>
+      <span>Answers only from verified project facts. It is not the neural model itself.</span>
+    </div>
+    <button id="chatClose" class="chat-close" aria-label="Close chat">x</button>
+  </div>
+  <div id="chatMessages" class="chat-messages"></div>
+  <div class="chat-chips" id="chatChips"></div>
+  <form id="chatForm" class="chat-form">
+    <input id="chatInput" type="text" placeholder="Ask about the results, the hops, the dataset..." autocomplete="off">
+    <button type="submit" class="primary-btn">Send</button>
+  </form>
+</div>
+
+<script src="/static/scene3d.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/chat.js"></script>
 </body>
 </html>
