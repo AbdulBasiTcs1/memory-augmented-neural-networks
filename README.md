@@ -26,8 +26,8 @@ for the terminal viva (Week 3).
 
 | Phase | Tag | Deliverable |
 |---|---|---|
-| Lab 3, Week 1 | v1.0-lab3 | 4 literature backed baselines, saved weights, benchmark and gap analysis |
-| Lab 4, Week 2 | v2.0-lab4 | Proposed multi hop memory network, ablation study, unified comparison, src/inference.py |
+| Lab 3, Week 1 | v1.0-lab3 | 4 literature backed baselines, saved weights, benchmark and gap analysis. DONE |
+| Lab 4, Week 2 | v2.0-lab4 | Proposed multi hop memory network, ablation study, unified comparison, src/inference.py. DONE |
 | Terminal, Week 3 | v3.0-terminal | Web app with live Baseline vs Proposed switcher, confidence, latency and memory attention explanation |
 
 ## Baselines (Lab 3)
@@ -35,6 +35,29 @@ for the terminal viva (Week 3).
 TextCNN, LSTM, BiLSTM and a small Transformer Encoder. All four receive the
 same flattened story plus question input and are trained under identical
 conditions: same splits, Adam, early stopping, best checkpoint only.
+
+## Proposed model (Lab 4)
+
+End-to-End Memory Network style multi-hop external memory network
+(src/proposed_model.py): the story stays as 50 separate memory sentences,
+read over 3 hops of attention with residual LayerNorm updates
+(u = LayerNorm(u + o)), MemN2N word-position encoding inside each sentence
+embedding, and a learned sentence-position embedding so fact order is
+visible. Label smoothing 0.1, dropout 0.3, same splits, seed, optimizer
+and early stopping as the baselines. The final hop's attention over the
+memory sentences is the model's supporting-fact explanation, served by
+src/inference.py (ModelPredictor: prediction, confidence, latency,
+attention explanation) for the Week 3 web app.
+
+Locked test set results (experiments/lab4_master_comparison.csv):
+proposed 0.8727 accuracy / 0.8720 Macro F1 / 0.9860 ROC-AUC with 12,230
+parameters, against the best baseline (LSTM) at 0.4617. Per task:
+1.000 / 0.813 / 0.805 on Tasks 1 / 2 / 3. Ablation
+(experiments/lab4_ablation_table.csv): removing multi-hop costs 0.2800
+accuracy, removing the residual LayerNorm costs 0.0154, and removing
+label smoothing gains 0.0083, so the smoothing claim is honestly
+withdrawn for this benchmark. Full write-up in
+docs/Lab4_Technical_Report.pdf.
 
 ## Repository structure
 
@@ -44,6 +67,11 @@ src/data_pipeline.py           Module 1: download, parse, split, tokenize, save 
 src/metrics.py                 Module 3: shared multi-metric evaluation
 src/baselines/models.py        Module 2: the 4 baseline architectures
 src/baselines/train_baselines.py  train all baselines, fill the manifest and benchmark table
+src/proposed_model.py          Module 4: the proposed multi-hop memory network
+src/train_proposed.py          train the proposed model, fill the manifest and its table
+src/ablation_study.py          Module 5: ablation variants A to D
+src/inference.py               Module 6: ModelPredictor with attention explanation
+src/lab4_results.py            Lab 4 master comparison, per-task table, failure cases
 saved_models/preprocessors/    vocab.json, class_map.json, split_indices.json, dataset_stats.json
 saved_models/baselines/        best weights of the 4 baselines
 saved_models/weights_manifest.json  file, params, size, best epoch for every stored model
