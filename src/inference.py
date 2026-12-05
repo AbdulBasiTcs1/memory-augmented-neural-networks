@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from src.data_pipeline import tokenize  # noqa: E402
-from src.proposed_model import final_hop_attention  # noqa: E402,F401
+from src.proposed_model import final_hop_attention, hop_attentions  # noqa: E402,F401
 
 MAX_SENTENCES = 50
 MAX_SENTENCE_LEN = 12
@@ -95,6 +95,23 @@ class ModelPredictor:
                 "top_sentence_attention": float(attn[top_idx]),
             },
         }
+
+    def predict_with_hops(self, story_sentences, question):
+        """predict() plus the attention of every hop and the memory window
+        sentences, for the Week 3 web app's hop by hop explanation view.
+        The original predict() result is unchanged; two keys are added:
+        "sentences" (the memory window, in order) and "hop_attention"
+        (one list of 50 weights per hop, in hop order).
+        """
+        result = self.predict(story_sentences, question)
+        mem, q, window = self.encode(story_sentences, question)
+        hops = hop_attentions(self.model, mem[None, :, :], q[None, :])
+        result["sentences"] = window
+        result["num_hops"] = int(hops.shape[0])
+        result["hop_attention"] = [
+            [float(a) for a in hops[h, 0]] for h in range(hops.shape[0])
+        ]
+        return result
 
 
 def main():

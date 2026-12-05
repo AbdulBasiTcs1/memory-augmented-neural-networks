@@ -222,11 +222,9 @@ def build_memory_network(vocab_size, num_classes, embedding_dim=EMBEDDING_DIM,
     return keras.Model([mem_in, q_in], outputs, name=name)
 
 
-def final_hop_attention(model, mem_ids, question_ids):
-    """Final hop attention weights (batch, 50) from a built or loaded
-    proposed model, recomputed through the model's own layers. Used by the
-    evaluation and inference code for the supporting-fact explanation.
-    """
+def _run_hops(model, mem_ids, question_ids):
+    """Walk every hop of a built or loaded proposed model through its own
+    layers and collect each hop's attention weights, in hop order."""
     mem = np.asarray(mem_ids)
     q = np.asarray(question_ids)
     mask = model.get_layer("sentence_mask")(mem)
@@ -241,13 +239,30 @@ def final_hop_attention(model, mem_ids, question_ids):
     add_position = model.get_layer("sentence_position")
     memory_a = add_position(memory_a)
     memory_c = add_position(memory_c)
+    attentions = []
     hop = 1
-    p = None
     while True:
         try:
             layer = model.get_layer(f"hop_{hop}")
         except ValueError:
             break
         u, p = layer.attend(u, memory_a, memory_c, mask)
+        attentions.append(np.asarray(p))
         hop += 1
-    return np.asarray(p)
+    return attentions
+
+
+def final_hop_attention(model, mem_ids, question_ids):
+    """Final hop attention weights (batch, 50) from a built or loaded
+    proposed model, recomputed through the model's own layers. Used by the
+    evaluation and inference code for the supporting-fact explanation.
+    """
+    return _run_hops(model, mem_ids, question_ids)[-1]
+
+
+def hop_attentions(model, mem_ids, question_ids):
+    """Attention weights of EVERY hop, shape (num_hops, batch, 50), in hop
+    order. The Week 3 web app uses this to animate how the model's focus
+    moves across the memory from hop 1 to the final hop.
+    """
+    return np.stack(_run_hops(model, mem_ids, question_ids), axis=0)
