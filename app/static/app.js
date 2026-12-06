@@ -121,6 +121,14 @@ function narrationFor(result, hop) {
   return text;
 }
 
+function isDark() {
+  return document.documentElement.getAttribute("data-theme") === "dark";
+}
+
+function accentRgb() {
+  return isDark() ? "132,169,228" : "31,78,156";
+}
+
 function renderSentences(result, hop) {
   var weights = result.hop_attention[hop];
   var top = topIndex(weights);
@@ -128,7 +136,7 @@ function renderSentences(result, hop) {
   result.sentences.forEach(function (sentence, i) {
     var w = weights[i] || 0;
     html += '<div class="sentence-row' + (i === top ? " top" : "") +
-      '" style="background:rgba(34,211,238,' + (w * 0.30).toFixed(3) + ')">' +
+      '" style="background:rgba(' + accentRgb() + "," + (w * 0.22).toFixed(3) + ')">' +
       '<span class="idx">' + (i + 1) + "</span>" +
       "<span>" + esc(sentence) + "</span>" +
       '<span class="attn-bar"><span class="attn-fill" style="display:block;width:' +
@@ -368,8 +376,35 @@ function runWhatifEdited() {
 
 /* ---------------- Results dashboard ---------------- */
 
+/* One restrained palette per theme: the navy accent for the proposed
+ * model, then muted ochre, violet, gray and teal for the baselines.
+ * Grid and tick colors follow the theme so charts stay readable on
+ * both the white and the charcoal surface. */
+function chartPalette() {
+  if (isDark()) {
+    return {
+      proposed: "#84A9E4", lstm: "#D9A44A", bilstm: "#A78BCA", textcnn: "#9BA1A9",
+      transformer: "#5FA88F", tasks: ["#84A9E4", "#A78BCA", "#5FA88F"],
+      pos: "#4CC38A", neg: "#F0857D", tick: "#A3A7AD", grid: "rgba(243,242,238,0.09)"
+    };
+  }
+  return {
+    proposed: "#1F4E9C", lstm: "#B07C1F", bilstm: "#7A5C9E", textcnn: "#8A8D93",
+    transformer: "#3E7C6B", tasks: ["#1F4E9C", "#7A5C9E", "#3E7C6B"],
+    pos: "#177245", neg: "#B3261E", tick: "#595C57", grid: "rgba(20,22,26,0.08)"
+  };
+}
+
 function modelColor(key) {
-  return { proposed: "#22d3ee", lstm: "#fbbf24", bilstm: "#f472b6", textcnn: "#94a3b8", transformer: "#a78bfa" }[key] || "#94a3b8";
+  var p = chartPalette();
+  return p[key] || p.textcnn;
+}
+
+var dashboardCharts = [];
+
+function destroyCharts() {
+  dashboardCharts.forEach(function (c) { c.destroy(); });
+  dashboardCharts = [];
 }
 
 function loadResults() {
@@ -392,70 +427,94 @@ function loadResults() {
     table += "</table>";
     $("#resultsTable").innerHTML = table;
 
-    if (!window.Chart) return;
-    Chart.defaults.color = "#9fb2c8";
-    Chart.defaults.borderColor = "rgba(30,44,71,0.6)";
-    new Chart($("#chartAccuracy"), {
-      type: "bar",
-      data: {
-        labels: data.models.map(function (m) { return m.name; }),
-        datasets: [{
-          data: data.models.map(function (m) { return (m.accuracy * 100); }),
-          backgroundColor: data.models.map(function (m) { return modelColor(m.key); })
-        }]
-      },
-      options: {
-        plugins: { legend: { display: false }, tooltip: { callbacks: {
-          label: function (c) { return "Accuracy " + c.parsed.y.toFixed(2) + "%"; } } } },
-        scales: { y: { min: 0, max: 100, title: { display: true, text: "Accuracy %" } } }
-      }
-    });
-    var taskColors = ["#22d3ee", "#a78bfa", "#34d399"];
-    new Chart($("#chartPerTask"), {
-      type: "bar",
-      data: {
-        labels: data.per_task.map(function (t) { return t.name; }),
-        datasets: [1, 2, 3].map(function (task, i) {
-          return {
-            label: "Task " + task,
-            data: data.per_task.map(function (t) { return t.tasks[String(task)] * 100; }),
-            backgroundColor: taskColors[i]
-          };
-        })
-      },
-      options: {
-        scales: { y: { min: 0, max: 100, title: { display: true, text: "Accuracy %" } } }
-      }
-    });
-    var shortChange = {
-      A: "A: full model", B: "B: 1 hop only", C: "C: no residual, no LayerNorm", D: "D: no label smoothing"
-    };
-    new Chart($("#chartAblation"), {
-      type: "bar",
-      data: {
-        labels: data.ablations.map(function (a) { return shortChange[a.variant] || a.variant; }),
-        datasets: [{
-          data: data.ablations.map(function (a) { return a.delta_accuracy_vs_full * 100; }),
-          backgroundColor: data.ablations.map(function (a) {
-            return a.delta_accuracy_vs_full >= 0 ? "#34d399" : "#f87171";
-          })
-        }]
-      },
-      options: {
-        indexAxis: "y",
-        plugins: { legend: { display: false }, tooltip: { callbacks: {
-          label: function (c) {
-            var a = data.ablations[c.dataIndex];
-            return "Accuracy " + (a.accuracy * 100).toFixed(2) + "%, change " +
-              (a.delta_accuracy_vs_full * 100).toFixed(2) + " points";
-          } } } },
-        scales: { x: { title: { display: true, text: "Accuracy change, points" } } }
-      }
-    });
+    buildCharts(data);
   }).catch(function () {
     $("#chipProposed").textContent = "unavailable";
   });
 }
+
+function buildCharts(data) {
+  if (!window.Chart) return;
+  destroyCharts();
+  var pal = chartPalette();
+  Chart.defaults.color = pal.tick;
+  Chart.defaults.borderColor = pal.grid;
+  Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif";
+  dashboardCharts.push(new Chart($("#chartAccuracy"), {
+    type: "bar",
+    data: {
+      labels: data.models.map(function (m) { return m.name; }),
+      datasets: [{
+        data: data.models.map(function (m) { return (m.accuracy * 100); }),
+        backgroundColor: data.models.map(function (m) { return modelColor(m.key); }),
+        borderRadius: 4, maxBarThickness: 56
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: function (c) { return "Accuracy " + c.parsed.y.toFixed(2) + "%"; } } } },
+      scales: {
+        y: { min: 0, max: 100, title: { display: true, text: "Accuracy %" }, grid: { color: pal.grid } },
+        x: { grid: { display: false } }
+      }
+    }
+  }));
+  dashboardCharts.push(new Chart($("#chartPerTask"), {
+    type: "bar",
+    data: {
+      labels: data.per_task.map(function (t) { return t.name; }),
+      datasets: [1, 2, 3].map(function (task, i) {
+        return {
+          label: "Task " + task,
+          data: data.per_task.map(function (t) { return t.tasks[String(task)] * 100; }),
+          backgroundColor: pal.tasks[i],
+          borderRadius: 4, maxBarThickness: 28
+        };
+      })
+    },
+    options: {
+      scales: {
+        y: { min: 0, max: 100, title: { display: true, text: "Accuracy %" }, grid: { color: pal.grid } },
+        x: { grid: { display: false } }
+      }
+    }
+  }));
+  var shortChange = {
+    A: "A: full model", B: "B: 1 hop only", C: "C: no residual, no LayerNorm", D: "D: no label smoothing"
+  };
+  dashboardCharts.push(new Chart($("#chartAblation"), {
+    type: "bar",
+    data: {
+      labels: data.ablations.map(function (a) { return shortChange[a.variant] || a.variant; }),
+      datasets: [{
+        data: data.ablations.map(function (a) { return a.delta_accuracy_vs_full * 100; }),
+        backgroundColor: data.ablations.map(function (a) {
+          return a.delta_accuracy_vs_full >= 0 ? pal.pos : pal.neg;
+        }),
+        borderRadius: 4, maxBarThickness: 36
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: function (c) {
+          var a = data.ablations[c.dataIndex];
+          return "Accuracy " + (a.accuracy * 100).toFixed(2) + "%, change " +
+            (a.delta_accuracy_vs_full * 100).toFixed(2) + " points";
+        } } } },
+      scales: {
+        x: { title: { display: true, text: "Accuracy change, points" }, grid: { color: pal.grid } },
+        y: { grid: { display: false } }
+      }
+    }
+  }));
+}
+
+/* Repaint the dashboard and the sentence tint in the new theme. */
+window.addEventListener("themechange", function () {
+  if (state.results) buildCharts(state.results);
+  if (state.lastRun.proposed) renderSentences(state.lastRun.proposed, state.currentHop);
+});
 
 /* ---------------- Architecture Explorer ---------------- */
 
