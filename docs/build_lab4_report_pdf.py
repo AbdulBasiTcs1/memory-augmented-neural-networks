@@ -44,18 +44,26 @@ ORDER = ["textcnn", "lstm", "bilstm", "transformer", "proposed"]
 P = master.loc["proposed"]
 L = master.loc["lstm"]
 
+NAVY = colors.HexColor("#1F3864")
 S = {
     "title": ParagraphStyle("title", fontName="Helvetica-Bold", fontSize=15.5,
-                            leading=19, alignment=1, spaceAfter=2),
+                            leading=19, alignment=1, spaceAfter=2, textColor=NAVY),
     "sub": ParagraphStyle("sub", fontName="Helvetica", fontSize=9.5,
                           leading=12.5, alignment=1,
                           textColor=colors.HexColor("#333333")),
     "h": ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=11.5,
-                        leading=14, spaceBefore=7, spaceAfter=3),
+                        leading=14, spaceBefore=7, spaceAfter=3, textColor=NAVY),
     "p": ParagraphStyle("p", fontName="Helvetica", fontSize=9.6, leading=13.1,
                         alignment=4, spaceAfter=4),
     "small": ParagraphStyle("small", fontName="Helvetica", fontSize=8.4,
-                            leading=11, alignment=4, spaceAfter=3),
+                            leading=11.8, alignment=0, spaceAfter=4),
+    "cell": ParagraphStyle("cell", fontName="Helvetica", fontSize=8.2,
+                           leading=10.4, alignment=0),
+    "cellc": ParagraphStyle("cellc", fontName="Helvetica", fontSize=8.2,
+                            leading=10.4, alignment=1),
+    "cellh": ParagraphStyle("cellh", fontName="Helvetica-Bold", fontSize=8.2,
+                            leading=10.4, alignment=1,
+                            textColor=colors.white),
     "cap": ParagraphStyle("cap", fontName="Helvetica-Oblique", fontSize=8.3,
                           leading=10.5, alignment=1,
                           textColor=colors.HexColor("#333333"),
@@ -64,20 +72,30 @@ S = {
 
 
 def tbl(data, widths, align_center_from=1):
-    t = Table(data, colWidths=widths, hAlign="CENTER")
+    wrapped = []
+    for ri, row in enumerate(data):
+        out_row = []
+        for ci, cell in enumerate(row):
+            if ri == 0:
+                out_row.append(Paragraph(str(cell), S["cellh"]))
+            elif align_center_from is not None and ci >= align_center_from:
+                out_row.append(Paragraph(str(cell), S["cellc"]))
+            else:
+                out_row.append(Paragraph(str(cell), S["cell"]))
+        wrapped.append(out_row)
+    t = Table(wrapped, colWidths=widths, hAlign="CENTER", repeatRows=1)
     style = [
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 8.2),
-        ("LEADING", (0, 0), (-1, -1), 10.2),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8E8E8")),
-        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#999999")),
-        ("TOPPADDING", (0, 0), (-1, -1), 2.2),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2),
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#8eaadb")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
         ("LEFTPADDING", (0, 0), (-1, -1), 4),
         ("RIGHTPADDING", (0, 0), (-1, -1), 4),
     ]
-    if align_center_from is not None:
-        style.append(("ALIGN", (align_center_from, 0), (-1, -1), "CENTER"))
+    for ri in range(1, len(wrapped)):
+        if ri % 2 == 0:
+            style.append(("BACKGROUND", (0, ri), (-1, ri), colors.HexColor("#EDF1F8")))
     t.setStyle(TableStyle(style))
     return t
 
@@ -93,7 +111,8 @@ story.append(Paragraph(
 story.append(Paragraph(
     "AIC380 Artificial Neural Networks and Deep Learning, Lab Assignment 4 (Week 2)<br/>"
     "Abdul Basit, COMSATS University Islamabad, Attock Campus. Instructor: Maryam Bibi<br/>"
-    "Code and artifacts: github.com/AbdulBasiTcs1/memory-augmented-neural-networks, tag v2.0-lab4",
+    "Code and artifacts: <link href=\"https://github.com/AbdulBasiTcs1/memory-augmented-neural-networks\" color=\"#1F5CA9\"><u>github.com/AbdulBasiTcs1/memory-augmented-neural-networks</u></link>, "
+    "release <link href=\"https://github.com/AbdulBasiTcs1/memory-augmented-neural-networks/releases/tag/v2.0-lab4\" color=\"#1F5CA9\"><u>v2.0-lab4</u></link>",
     S["sub"]))
 story.append(Spacer(1, 3))
 
