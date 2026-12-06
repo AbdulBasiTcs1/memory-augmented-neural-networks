@@ -482,6 +482,11 @@ function buildCharts(data) {
   var shortChange = {
     A: "A: full model", B: "B: 1 hop only", C: "C: no residual, no LayerNorm", D: "D: no label smoothing"
   };
+  /* On a narrow chart the long variant names clip at the left edge, so
+   * the axis labels shrink there instead. Same words, nothing renamed,
+   * and autoSkip stays off so all four variants always show. */
+  var ablationBox = $("#chartAblation").parentElement;
+  var narrow = ablationBox && ablationBox.clientWidth < 560;
   dashboardCharts.push(new Chart($("#chartAblation"), {
     type: "bar",
     data: {
@@ -504,7 +509,7 @@ function buildCharts(data) {
         } } } },
       scales: {
         x: { title: { display: true, text: "Accuracy change, points" }, grid: { color: pal.grid } },
-        y: { grid: { display: false } }
+        y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: narrow ? 10 : 12 } } }
       }
     }
   }));

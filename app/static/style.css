@@ -490,8 +490,9 @@ footer p { margin: 0 0 8px; max-width: 880px; }
   .chip { padding: 12px; min-height: 76px; }
   .chip strong { font-size: 20px; }
   .segmented { width: 100%; }
-  .seg-btn { flex: 1; padding: 0 8px; }
-  .run-row .primary-btn, .run-row .ghost-btn { flex: 1; }
+  .seg-btn { flex: 1; padding: 0 6px; font-size: 12.5px; white-space: nowrap; }
+  .run-row .primary-btn { flex: 1; }
+  .run-row .ghost-btn { flex: 1 1 100%; }
   .sentence-row { grid-template-columns: 24px 1fr 56px 42px; gap: 8px; padding: 8px 10px; font-size: 13.5px; }
   .whatif-controls select { min-width: 0; width: 100%; }
   .whatif-controls { flex-direction: column; align-items: stretch; gap: 8px; }
