@@ -17,23 +17,73 @@
   var previewPhase = 0;
   var sentenceCount = 0;
 
-  var DIM = new THREE.Color(0x2c4a73);
-  var HOT = new THREE.Color(0x22d3ee);
-  var TOP = new THREE.Color(0x34d399);
+  /* One palette per theme, matched to the CSS design system: the navy
+   * accent is the hot color, a deep green marks the top sentence, and
+   * the fog color equals the hero card surface so the scene blends
+   * into the page in both themes. */
+  var PALETTES = {
+    light: {
+      dim: 0xC3CFE0, hot: 0x1F4E9C, top: 0x177245,
+      center: 0x1F4E9C, centerEmissive: 0x0A1E3F, ring: 0x1F4E9C,
+      fog: 0xFFFFFF, label: "rgba(20,22,26,0.92)",
+      ambient: 0xFFFFFF, ambientI: 0.95, key: 0xDCE8FA, keyI: 0.7,
+      fill: 0xB9CBE8, fillI: 0.5, line: 0x1F4E9C
+    },
+    dark: {
+      dim: 0x33455F, hot: 0x84A9E4, top: 0x4CC38A,
+      center: 0x84A9E4, centerEmissive: 0x1B2A45, ring: 0x84A9E4,
+      fog: 0x1D2025, label: "rgba(243,242,238,0.92)",
+      ambient: 0x8899BB, ambientI: 0.75, key: 0x84A9E4, keyI: 1.0,
+      fill: 0x5B7FB8, fillI: 0.6, line: 0x84A9E4
+    }
+  };
+  var theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  var DIM = new THREE.Color(PALETTES[theme].dim);
+  var HOT = new THREE.Color(PALETTES[theme].hot);
+  var TOP = new THREE.Color(PALETTES[theme].top);
+  var centerMat = null, ringMat = null, ambientLight = null, keyLight = null, fillLight = null;
 
-  function makeLabel(text) {
+  function makeLabelTexture(text) {
     var c = document.createElement("canvas");
     c.width = 96; c.height = 96;
     var ctx = c.getContext("2d");
     ctx.font = "bold 52px Segoe UI, Arial";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(232,238,247,0.95)";
+    ctx.fillStyle = PALETTES[theme].label;
     ctx.fillText(text, 48, 50);
-    var tex = new THREE.CanvasTexture(c);
-    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeLabel(text) {
+    var mat = new THREE.SpriteMaterial({ map: makeLabelTexture(text), transparent: true, depthWrite: false });
     var sprite = new THREE.Sprite(mat);
     sprite.scale.set(1.15, 1.15, 1);
     return sprite;
+  }
+
+  function applyTheme(next) {
+    theme = next === "dark" ? "dark" : "light";
+    var pal = PALETTES[theme];
+    DIM.setHex(pal.dim);
+    HOT.setHex(pal.hot);
+    TOP.setHex(pal.top);
+    if (scene) scene.fog.color.setHex(pal.fog);
+    if (centerMat) {
+      centerMat.color.setHex(pal.center);
+      centerMat.emissive.setHex(pal.centerEmissive);
+    }
+    if (ringMat) ringMat.color.setHex(pal.ring);
+    if (ambientLight) { ambientLight.color.setHex(pal.ambient); ambientLight.intensity = pal.ambientI; }
+    if (keyLight) { keyLight.color.setHex(pal.key); keyLight.intensity = pal.keyI; }
+    if (fillLight) { fillLight.color.setHex(pal.fill); fillLight.intensity = pal.fillI; }
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      n.lineMat.color.setHex(pal.line);
+      var old = n.sprite.material.map;
+      n.sprite.material.map = makeLabelTexture(String(i + 1));
+      n.sprite.material.needsUpdate = true;
+      if (old) old.dispose();
+    }
   }
 
   function buildNodes(count) {
@@ -59,7 +109,7 @@
       var sprite = makeLabel(String(j + 1));
       sprite.position.copy(pos).multiplyScalar(1.13);
       var lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), pos]);
-      var lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.05 });
+      var lineMat = new THREE.LineBasicMaterial({ color: PALETTES[theme].line, transparent: true, opacity: 0.05 });
       var line = new THREE.Line(lineGeo, lineMat);
       group.add(mesh); group.add(sprite); group.add(line);
       nodes.push({
@@ -129,34 +179,35 @@
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     } catch (e) {
-      container.innerHTML = "<p style='color:#9fb2c8;padding:16px'>The 3D view could not start on this device. The attention bars below show the same weights.</p>";
+      container.innerHTML = "<p style='padding:16px;opacity:0.75'>The 3D view could not start on this device. The attention bars below show the same weights.</p>";
       return;
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setClearColor(0x000000, 0);
     container.appendChild(renderer.domElement);
+    var pal = PALETTES[theme];
     scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x070b14, 0.012);
+    scene.fog = new THREE.FogExp2(pal.fog, 0.012);
     camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
     camera.position.set(0, 2.5, 24);
     camera.lookAt(0, 0, 0);
     group = new THREE.Group();
     scene.add(group);
-    scene.add(new THREE.AmbientLight(0x8899bb, 0.75));
-    var key = new THREE.PointLight(0x22d3ee, 1.1, 90);
-    key.position.set(10, 12, 14);
-    scene.add(key);
-    var fill = new THREE.PointLight(0xa78bfa, 0.7, 90);
-    fill.position.set(-12, -6, -10);
-    scene.add(fill);
-    centerNode = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1.15, 1),
-      new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.25, metalness: 0.2, emissive: 0x2c1a56 })
-    );
+    ambientLight = new THREE.AmbientLight(pal.ambient, pal.ambientI);
+    scene.add(ambientLight);
+    keyLight = new THREE.PointLight(pal.key, pal.keyI, 90);
+    keyLight.position.set(10, 12, 14);
+    scene.add(keyLight);
+    fillLight = new THREE.PointLight(pal.fill, pal.fillI, 90);
+    fillLight.position.set(-12, -6, -10);
+    scene.add(fillLight);
+    centerMat = new THREE.MeshStandardMaterial({
+      color: pal.center, roughness: 0.25, metalness: 0.2, emissive: pal.centerEmissive
+    });
+    centerNode = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), centerMat);
     group.add(centerNode);
-    var ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.8, 0.035, 10, 60),
-      new THREE.MeshBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.5 })
-    );
+    ringMat = new THREE.MeshBasicMaterial({ color: pal.ring, transparent: true, opacity: 0.5 });
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.035, 10, 60), ringMat);
     ring.rotation.x = Math.PI / 2.4;
     group.add(ring);
     buildNodes(14);
@@ -182,6 +233,13 @@
     },
     clearAttention: function () {
       hopAttentions = null;
+    },
+    setTheme: function (next) {
+      applyTheme(next);
     }
   };
+
+  window.addEventListener("themechange", function (ev) {
+    applyTheme(ev.detail && ev.detail.theme);
+  });
 })();
