@@ -80,9 +80,14 @@ What is inside:
 - Playground: real test story chips or your own story, a Proposed vs
   Baseline LSTM switcher with a compare mode, prediction, confidence
   and latency for each model.
-- Explainability: per sentence attention highlighting and bars, synced
-  with the 3D scene, plus a Hop Replay that steps hop 1, 2, 3 with a
-  plain language narration generated from that run's real weights.
+- Explainability: per sentence attention highlighting with the weight
+  of each sentence shown as a mono alpha value, the decisive sentence
+  in soft navy, synced with the 3D scene, plus a Hop Replay that steps
+  hop 1, 2, 3 with a plain language narration generated from that run's
+  real weights.
+- Design: the Google Stitch design system (Albert Sans, Commissioner
+  and Spline Sans Mono, all vendored locally), with a light and dark
+  theme toggle in the header. The choice is saved in the browser.
 - Challenge Mode: real Task 2 and Task 3 test stories where the LSTM
   fails and the proposed model succeeds, run live on the card.
 - What If editor: change a location word in a sample story and watch

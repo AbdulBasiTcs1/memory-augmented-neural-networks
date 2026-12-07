@@ -476,9 +476,12 @@ textarea:focus, input[type="text"]:focus, select:focus {
 .results-table th:first-child, .results-table td:first-child,
 .compare-table th:first-child, .compare-table td:first-child { text-align: left; }
 .results-table td.num, .results-table td:first-child { font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+.results-table td.num { white-space: nowrap; }
 .results-table td:first-child { font-family: var(--font-body); font-size: 14px; }
 .compare-table td.num { font-family: var(--font-mono); font-size: 12px; }
 .compare-table .ans { font-weight: 500; text-transform: capitalize; }
+.compare-table th { white-space: normal; }
+.compare-table td { overflow-wrap: break-word; }
 .delta-pos { color: var(--success); }
 .delta-neg { color: var(--error); }
 
@@ -526,7 +529,7 @@ textarea:focus, input[type="text"]:focus, select:focus {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
 .arch-detail-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex-wrap: wrap; }
-.arch-detail-title { font-size: 18px; line-height: 24px; letter-spacing: -0.1px; font-weight: 600; flex: 0 0 auto; }
+.arch-detail-title { font-size: 18px; line-height: 24px; letter-spacing: -0.1px; font-weight: 600; min-width: 0; }
 .arch-detail-text { color: var(--muted); font-size: 14px; line-height: 20px; }
 .arch-shape {
   font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--primary);
