@@ -57,12 +57,15 @@ function renderResultCard(model, result) {
   if (!isProposed && result.attention_note) {
     topFact = '<div class="top-fact">' + esc(result.attention_note) + "</div>";
   }
-  return '<article class="result-card ' + model + '">' +
-    "<h3>" + (isProposed ? "Proposed Memory Network" : "Baseline LSTM") + "</h3>" +
-    '<div class="result-answer">' + esc(result.prediction) + "</div>" +
-    '<div class="conf-bar"><div class="conf-fill" style="width:' + (result.confidence * 100).toFixed(1) + '%"></div></div>' +
-    '<div class="result-meta"><span>Confidence ' + pct(result.confidence) + "</span>" +
-    "<span>Latency " + result.latency_ms.toFixed(0) + " ms</span></div>" +
+  return '<article class="card result-card ' + model + '">' +
+    '<div class="rc-head"><span class="rc-name"><span class="rc-dot" aria-hidden="true"></span>' +
+    (isProposed ? "Memory network" : "LSTM baseline") + "</span>" +
+    '<span class="rc-latency">' + result.latency_ms.toFixed(0) + " ms</span></div>" +
+    '<div class="rc-answer-block"><span class="rc-label">Predicted answer</span>' +
+    '<div class="result-answer">' + esc(result.prediction) + "</div></div>" +
+    '<div class="rc-conf"><div class="rc-conf-row"><span class="rc-label">Confidence</span>' +
+    '<span class="rc-conf-val">' + pct(result.confidence) + "</span></div>" +
+    '<div class="conf-bar"><div class="conf-fill" style="width:' + (result.confidence * 100).toFixed(1) + '%"></div></div></div>' +
     topFact + "</article>";
 }
 
@@ -126,22 +129,32 @@ function isDark() {
 }
 
 function accentRgb() {
-  return isDark() ? "132,169,228" : "31,78,156";
+  return isDark() ? "174,198,255" : "31,78,156";
 }
 
+/* Stitch explainability rows: flat surface rows, the decisive sentence
+ * in the soft navy primary container, and the attention weight as a
+ * small mono alpha value on the right. Non decisive rows keep a faint
+ * data driven tint of the primary color so the weight order still
+ * reads at a glance. */
 function renderSentences(result, hop) {
   var weights = result.hop_attention[hop];
   var top = topIndex(weights);
+  var desc = $("#hopDesc");
+  if (desc) {
+    desc.textContent = "Hop " + (hop + 1) + " of 3 · decisive sentence: \"" +
+      (result.sentences[top] || "") + "\"";
+  }
   var html = "";
   result.sentences.forEach(function (sentence, i) {
     var w = weights[i] || 0;
-    html += '<div class="sentence-row' + (i === top ? " top" : "") +
-      '" style="background:rgba(' + accentRgb() + "," + (w * 0.22).toFixed(3) + ')">' +
+    var isTop = i === top;
+    var style = isTop ? "" :
+      ' style="background:rgba(' + accentRgb() + "," + (0.03 + w * 0.15).toFixed(3) + ')"';
+    html += '<div class="sentence-row' + (isTop ? " top" : "") + '"' + style + ">" +
       '<span class="idx">' + (i + 1) + "</span>" +
-      "<span>" + esc(sentence) + "</span>" +
-      '<span class="attn-bar"><span class="attn-fill" style="display:block;width:' +
-      Math.max(1.5, w * 100).toFixed(1) + '%"></span></span>' +
-      '<span class="attn-val">' + pct(w) + "</span></div>";
+      '<span class="s-text">' + esc(sentence) + "</span>" +
+      '<span class="attn-val">' + w.toFixed(2) + "</span></div>";
   });
   $("#sentenceList").innerHTML = html;
 }
@@ -152,6 +165,11 @@ function setHop(hop) {
   state.currentHop = hop;
   $$(".hop-btn").forEach(function (b) {
     b.classList.toggle("active", Number(b.dataset.hop) === hop);
+  });
+  $$(".hop-tab").forEach(function (b) {
+    var on = Number(b.dataset.hop) === hop;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
   });
   $$(".dot").forEach(function (d) {
     d.classList.toggle("active", Number(d.dataset.dot) === hop);
@@ -343,7 +361,7 @@ function editedStory() {
 function whatifRow(label, result) {
   if (!result) return "<tr><td>" + label + '</td><td colspan="3">Not run yet</td></tr>';
   var top = result.explanation ? esc(result.explanation.top_sentence) : "No attention, the LSTM cannot show one";
-  return "<tr><td>" + label + '</td><td class="ans">' + esc(result.prediction) + "</td><td>" +
+  return "<tr><td>" + label + '</td><td class="ans">' + esc(result.prediction) + '</td><td class="num">' +
     pct(result.confidence) + "</td><td>" + esc(top) + "</td></tr>";
 }
 
@@ -376,22 +394,22 @@ function runWhatifEdited() {
 
 /* ---------------- Results dashboard ---------------- */
 
-/* One restrained palette per theme: the navy accent for the proposed
- * model, then muted ochre, violet, gray and teal for the baselines.
- * Grid and tick colors follow the theme so charts stay readable on
- * both the white and the charcoal surface. */
+/* One restrained palette per theme, built on the Stitch tokens: the
+ * primary navy for the proposed model, then muted ochre, violet, gray
+ * and teal so the five series stay distinguishable. Grid and tick
+ * colors follow the theme so charts stay readable on both surfaces. */
 function chartPalette() {
   if (isDark()) {
     return {
-      proposed: "#84A9E4", lstm: "#D9A44A", bilstm: "#A78BCA", textcnn: "#9BA1A9",
-      transformer: "#5FA88F", tasks: ["#84A9E4", "#A78BCA", "#5FA88F"],
-      pos: "#4CC38A", neg: "#F0857D", tick: "#A3A7AD", grid: "rgba(243,242,238,0.09)"
+      proposed: "#AEC6FF", lstm: "#C9A86A", bilstm: "#9E8FC7", textcnn: "#9BA1AE",
+      transformer: "#6FA88F", tasks: ["#AEC6FF", "#9E8FC7", "#6FA88F"],
+      pos: "#4CC38A", neg: "#F0857D", tick: "#9BA1AE", grid: "rgba(232,234,240,0.08)"
     };
   }
   return {
     proposed: "#1F4E9C", lstm: "#B07C1F", bilstm: "#7A5C9E", textcnn: "#8A8D93",
     transformer: "#3E7C6B", tasks: ["#1F4E9C", "#7A5C9E", "#3E7C6B"],
-    pos: "#177245", neg: "#B3261E", tick: "#595C57", grid: "rgba(20,22,26,0.08)"
+    pos: "#166534", neg: "#BA1A1A", tick: "#525660", grid: "rgba(20,22,26,0.08)"
   };
 }
 
@@ -412,20 +430,37 @@ function loadResults() {
     state.results = data;
     var byKey = {};
     data.models.forEach(function (m) { byKey[m.key] = m; });
-    $("#chipProposed").textContent = pct(byKey.proposed.accuracy, 2);
-    $("#chipLstm").textContent = pct(byKey.lstm.accuracy, 2);
-    $("#chipParams").textContent = byKey.proposed.params.toLocaleString("en-US");
-    var proposedTasks = data.per_task.filter(function (t) { return t.model === "proposed"; })[0];
-    $("#chipTask3").textContent = pct(proposedTasks.tasks["3"], 1);
+    var gap = (byKey.proposed.accuracy - byKey.lstm.accuracy) * 100;
+    $("#chipProposed").textContent = pct(byKey.proposed.accuracy, 2) + " test accuracy";
+    $("#chipParams").textContent = byKey.proposed.params.toLocaleString("en-US") + " parameters";
+    $("#chipLstm").textContent = "LSTM baseline " + pct(byKey.lstm.accuracy, 2);
+    $("#chipGap").textContent = "+" + gap.toFixed(2) + " points over LSTM";
+
+    $("#metricAccuracy").textContent = pct(byKey.proposed.accuracy, 2);
+    $("#metricAccuracySub").textContent = "+" + gap.toFixed(2) + " points vs LSTM";
+    $("#metricF1").textContent = pct(byKey.proposed.f1_macro, 2);
+    $("#metricRoc").textContent = pct(byKey.proposed.roc_auc_ovr, 2);
 
     var table = '<table><tr><th>Model</th><th>Accuracy</th><th>Macro F1</th><th>ROC-AUC</th><th>Params</th><th>Latency ms</th></tr>';
     data.models.forEach(function (m) {
-      table += "<tr><td>" + esc(m.name) + "</td><td>" + pct(m.accuracy, 2) + "</td><td>" +
-        pct(m.f1_macro, 2) + "</td><td>" + m.roc_auc_ovr.toFixed(4) + "</td><td>" +
-        m.params.toLocaleString("en-US") + "</td><td>" + m.latency_ms_per_sample.toFixed(1) + "</td></tr>";
+      table += "<tr><td>" + esc(m.name) + '</td><td class="num">' + pct(m.accuracy, 2) + '</td><td class="num">' +
+        pct(m.f1_macro, 2) + '</td><td class="num">' + m.roc_auc_ovr.toFixed(4) + '</td><td class="num">' +
+        m.params.toLocaleString("en-US") + '</td><td class="num">' + m.latency_ms_per_sample.toFixed(1) + "</td></tr>";
     });
     table += "</table>";
     $("#resultsTable").innerHTML = table;
+
+    var abl = '<table><tr><th>Variant</th><th>Change</th><th>Accuracy</th><th>Change vs full</th></tr>';
+    data.ablations.forEach(function (a) {
+      var d = a.delta_accuracy_vs_full * 100;
+      var dText = (d > 0 ? "+" : "") + d.toFixed(2) + " points";
+      var dClass = d > 0 ? "delta-pos" : (d < 0 ? "delta-neg" : "");
+      var change = a.change ? a.change.charAt(0).toUpperCase() + a.change.slice(1) : a.variant;
+      abl += "<tr><td>" + esc(a.variant) + "</td><td>" + esc(change) + '</td><td class="num">' +
+        pct(a.accuracy, 2) + '</td><td class="num ' + dClass + '">' + dText + "</td></tr>";
+    });
+    abl += "</table>";
+    $("#ablationTable").innerHTML = abl;
 
     buildCharts(data);
   }).catch(function () {
@@ -439,7 +474,7 @@ function buildCharts(data) {
   var pal = chartPalette();
   Chart.defaults.color = pal.tick;
   Chart.defaults.borderColor = pal.grid;
-  Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif";
+  Chart.defaults.font.family = "\"Commissioner\", \"Segoe UI\", Arial, sans-serif";
   dashboardCharts.push(new Chart($("#chartAccuracy"), {
     type: "bar",
     data: {
@@ -545,17 +580,19 @@ var ARCH_STAGES = [
 function buildArchitecture() {
   var html = "";
   ARCH_STAGES.forEach(function (stage, i) {
-    html += '<button class="arch-stage" data-stage="' + i + '">' + esc(stage.title) +
-      "<small>" + esc(stage.shape) + "</small></button>";
-    if (i < ARCH_STAGES.length - 1) html += '<span class="arch-arrow">&#8594;</span>';
+    var num = ("0" + (i + 1)).slice(-2);
+    html += '<button class="arch-stage" data-stage="' + i + '" type="button">' +
+      '<span class="arch-num">' + num + '</span>' +
+      '<span class="arch-name">' + esc(stage.title) + "</span></button>";
   });
   $("#archFlow").innerHTML = html;
   function show(i) {
     $$(".arch-stage").forEach(function (b) {
       b.classList.toggle("active", Number(b.dataset.stage) === i);
     });
-    $("#archDetailTitle").textContent = ARCH_STAGES[i].title;
-    $("#archDetailShape").textContent = "Tensor shape: " + ARCH_STAGES[i].shape;
+    var num = ("0" + (i + 1)).slice(-2);
+    $("#archDetailTitle").textContent = num + " · " + ARCH_STAGES[i].title;
+    $("#archDetailShape").textContent = "Shape: " + ARCH_STAGES[i].shape;
     $("#archDetailText").textContent = ARCH_STAGES[i].text;
   }
   $$(".arch-stage").forEach(function (btn) {
@@ -615,11 +652,11 @@ function downloadReport() {
   }
   var html = "<!DOCTYPE html><html><head><meta charset='utf-8'>" +
     "<title>Explainability Report</title><style>" +
-    "body{font-family:Segoe UI,Arial,sans-serif;max-width:760px;margin:32px auto;padding:0 18px;color:#14202e;line-height:1.55}" +
+    "body{font-family:Commissioner,'Segoe UI',Arial,sans-serif;max-width:760px;margin:32px auto;padding:0 18px;color:#14161A;line-height:1.55}" +
     "h1{font-size:24px}h2{font-size:17px;margin-top:26px}table{border-collapse:collapse;width:100%}" +
-    "th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left}th{background:#f1f5f9}" +
-    ".fact{background:#ecfdf5;border:1px solid #34d399;border-radius:8px;padding:10px 14px}" +
-    ".muted{color:#64748b;font-size:13px}</style></head><body>" +
+    "th,td{border:1px solid #E4E5E9;padding:7px 9px;text-align:left}th{background:#FAFAF7}" +
+    ".fact{background:#EDF0FF;border:1px solid #1F4E9C;border-radius:8px;padding:10px 14px}" +
+    ".muted{color:#525660;font-size:13px}</style></head><body>" +
     "<h1>Explainability Report: Memory Augmented Neural Networks</h1>" +
     "<p class='muted'>AIC380 Terminal app. Generated from a live run of the saved models on " +
     new Date().toLocaleString() + ". Benchmark numbers are read from the project experiments files.</p>" +
@@ -660,6 +697,9 @@ document.addEventListener("DOMContentLoaded", function () {
   $("#runBtn").addEventListener("click", runPlayground);
   $("#reportBtn").addEventListener("click", ensureBothThenReport);
   $$(".hop-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () { stopReplay(); setHop(Number(btn.dataset.hop)); });
+  });
+  $$(".hop-tab").forEach(function (btn) {
     btn.addEventListener("click", function () { stopReplay(); setHop(Number(btn.dataset.hop)); });
   });
   $("#replayPlay").addEventListener("click", playReplay);

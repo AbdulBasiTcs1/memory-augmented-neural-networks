@@ -17,24 +17,25 @@
   var previewPhase = 0;
   var sentenceCount = 0;
 
-  /* One palette per theme, matched to the CSS design system: the navy
-   * accent is the hot color, a deep green marks the top sentence, and
-   * the fog color equals the hero card surface so the scene blends
-   * into the page in both themes. */
+  /* One palette per theme, matched to the Stitch tokens: the primary
+   * navy is the only hue (the top sentence is the largest, brightest
+   * node, exactly like the Stitch lattice drawing), and the fog color
+   * equals the lattice panel surface so the scene blends into the
+   * panel in both themes. */
   var PALETTES = {
     light: {
-      dim: 0xC3CFE0, hot: 0x1F4E9C, top: 0x177245,
+      dim: 0xC3CFE0, hot: 0x1F4E9C, top: 0x1F4E9C,
       center: 0x1F4E9C, centerEmissive: 0x0A1E3F, ring: 0x1F4E9C,
       fog: 0xFFFFFF, label: "rgba(20,22,26,0.92)",
       ambient: 0xFFFFFF, ambientI: 0.95, key: 0xDCE8FA, keyI: 0.7,
       fill: 0xB9CBE8, fillI: 0.5, line: 0x1F4E9C
     },
     dark: {
-      dim: 0x33455F, hot: 0x84A9E4, top: 0x4CC38A,
-      center: 0x84A9E4, centerEmissive: 0x1B2A45, ring: 0x84A9E4,
-      fog: 0x1D2025, label: "rgba(243,242,238,0.92)",
-      ambient: 0x8899BB, ambientI: 0.75, key: 0x84A9E4, keyI: 1.0,
-      fill: 0x5B7FB8, fillI: 0.6, line: 0x84A9E4
+      dim: 0x33455F, hot: 0xAEC6FF, top: 0xAEC6FF,
+      center: 0xAEC6FF, centerEmissive: 0x1F4E9C, ring: 0xAEC6FF,
+      fog: 0x181A20, label: "rgba(232,234,240,0.92)",
+      ambient: 0x8899BB, ambientI: 0.75, key: 0xAEC6FF, keyI: 1.0,
+      fill: 0x5B7FB8, fillI: 0.6, line: 0xAEC6FF
     }
   };
   var theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
@@ -47,7 +48,7 @@
     var c = document.createElement("canvas");
     c.width = 96; c.height = 96;
     var ctx = c.getContext("2d");
-    ctx.font = "bold 52px Segoe UI, Arial";
+    ctx.font = "500 52px 'Spline Sans Mono', monospace";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = PALETTES[theme].label;
     ctx.fillText(text, 48, 50);
