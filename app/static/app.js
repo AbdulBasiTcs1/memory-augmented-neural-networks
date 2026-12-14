@@ -129,7 +129,7 @@ function isDark() {
 }
 
 function accentRgb() {
-  return isDark() ? "174,198,255" : "31,78,156";
+  return isDark() ? "34,211,238" : "8,145,178";
 }
 
 /* Stitch explainability rows: flat surface rows, the decisive sentence
@@ -401,15 +401,15 @@ function runWhatifEdited() {
 function chartPalette() {
   if (isDark()) {
     return {
-      proposed: "#AEC6FF", lstm: "#C9A86A", bilstm: "#9E8FC7", textcnn: "#9BA1AE",
-      transformer: "#6FA88F", tasks: ["#AEC6FF", "#9E8FC7", "#6FA88F"],
-      pos: "#4CC38A", neg: "#F0857D", tick: "#9BA1AE", grid: "rgba(232,234,240,0.08)"
+      proposed: "#22D3EE", lstm: "#F2C572", bilstm: "#B8A7E8", textcnn: "#A9CBD2",
+      transformer: "#5EEAD4", tasks: ["#22D3EE", "#B8A7E8", "#5EEAD4"],
+      pos: "#5EEAD4", neg: "#FDA4AF", tick: "#C7E6EB", grid: "rgba(199,230,235,0.12)"
     };
   }
   return {
-    proposed: "#1F4E9C", lstm: "#B07C1F", bilstm: "#7A5C9E", textcnn: "#8A8D93",
-    transformer: "#3E7C6B", tasks: ["#1F4E9C", "#7A5C9E", "#3E7C6B"],
-    pos: "#166534", neg: "#BA1A1A", tick: "#525660", grid: "rgba(20,22,26,0.08)"
+    proposed: "#0891B2", lstm: "#B45309", bilstm: "#6D5BA8", textcnn: "#5F7D84",
+    transformer: "#0F766E", tasks: ["#0891B2", "#6D5BA8", "#0F766E"],
+    pos: "#0F766E", neg: "#BE123C", tick: "#315C64", grid: "rgba(7,59,69,0.10)"
   };
 }
 
@@ -431,9 +431,9 @@ function loadResults() {
     var byKey = {};
     data.models.forEach(function (m) { byKey[m.key] = m; });
     var gap = (byKey.proposed.accuracy - byKey.lstm.accuracy) * 100;
-    $("#chipProposed").textContent = pct(byKey.proposed.accuracy, 2) + " test accuracy";
+    $("#chipProposed").textContent = "Proposed " + pct(byKey.proposed.accuracy, 2) + " accuracy";
     $("#chipParams").textContent = byKey.proposed.params.toLocaleString("en-US") + " parameters";
-    $("#chipLstm").textContent = "LSTM baseline " + pct(byKey.lstm.accuracy, 2);
+    $("#chipLstm").textContent = "LSTM " + pct(byKey.lstm.accuracy, 2) + " accuracy";
     $("#chipGap").textContent = "+" + gap.toFixed(2) + " points over LSTM";
 
     $("#metricAccuracy").textContent = pct(byKey.proposed.accuracy, 2);
@@ -569,10 +569,8 @@ var ARCH_STAGES = [
     text: "The same sentences are embedded twice. Memory A is the copy the question is matched against, to score relevance. Memory C is the copy that is actually read once the scores are known. Matching and reading are separate jobs, so they get separate embeddings." },
   { title: "Question vector", shape: "u (64,)",
     text: "The question is embedded and summed into one vector of 64 numbers, called u. This vector is the reader: it starts as the plain question and is updated after every hop with what the hop found in memory." },
-  { title: "Hop 1, hop 2, hop 3: attention and read", shape: "p (50,), o (64,)",
-    text: "Each hop scores the question vector against memory A with a dot product and a softmax, giving p, one weight per sentence, which adds up to 1. Then it reads the answer out of memory C as the weighted sum o. Hop 1 finds the first fact, hop 2 uses it to find the next, and hop 3 chains the third. The ablation shows 1 hop alone reaches only 59.27 percent, so the chaining is worth 28.00 points." },
-  { title: "Residual plus LayerNorm update", shape: "u = LayerNorm(u + o), (64,)",
-    text: "After each read, the question vector is updated as u equals LayerNorm of u plus o. The residual keeps the original question alive across hops, and the normalization keeps the vector from drifting or collapsing. Removing this update costs 1.54 points in the ablation." },
+  { title: "Hop 1, hop 2, hop 3: attention, read, residual + LayerNorm", shape: "p (50,), o (64,), u = LayerNorm(u + o)",
+    text: "Each hop scores the question vector against memory A with a dot product and a softmax, giving p, one weight per sentence, which adds up to 1. Then it reads the answer out of memory C as the weighted sum o, and inside the same hop updates the reader as u = LayerNorm(u + o) before the next hop begins. The residual keeps the original question alive and LayerNorm stops the vector drifting. Hop 1 finds the first fact, hop 2 uses it to find the next, and hop 3 chains the third. The ablation shows 1 hop alone reaches only 59.27 percent, so the chaining is worth 28.00 points; removing residual + LayerNorm costs 1.54 points." },
   { title: "Classifier", shape: "(6,)",
     text: "After the third hop, one dense layer turns the final question vector into 6 scores, one per location: bathroom, bedroom, garden, hallway, kitchen and office. The softmax turns them into probabilities, the highest one is the answer, and its value is the confidence shown in the playground." }
 ];
