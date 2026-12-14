@@ -67,6 +67,20 @@
   layer("caustic-field");
   var bubbleLayer = layer("ambient-bubbles");
   var wakeLayer = layer("wake-layer");
+  /* Cursor droplet + pooled wake trail (fine pointer only): the mouse
+     itself is a glass droplet moving through the water. */
+  var droplet = null, trailPool = [], trailIdx = 0;
+  if (!coarse) {
+    droplet = document.createElement("div");
+    droplet.className = "cursor-drop"; droplet.setAttribute("aria-hidden", "true");
+    droplet.innerHTML = '<span class="cursor-drop-core"></span>';
+    document.body.appendChild(droplet);
+    for (var ti = 0; ti < 70; ti++) {
+      var td = document.createElement("span");
+      td.className = "trail-drop"; td.setAttribute("aria-hidden", "true");
+      td.style.opacity = "0"; wakeLayer.appendChild(td); trailPool.push(td);
+    }
+  }
   var bubbleCount = coarse ? 14 : 26;
   for (var i = 0; i < bubbleCount; i++) {
     var b = document.createElement("span");
@@ -87,6 +101,10 @@
   var lagX = cx, lagY = cy;    // caustic lag position
   var lastX = cx, lastY = cy, lastT = performance.now();
   var pointerSpeed = 0;        // px/ms, smoothed
+  var dropX = cx, dropY = cy, dropVX = 0, dropVY = 0;  // droplet spring
+  var heading = 0, stretch = 1, dropScale = 1, dropScaleT = 1;
+  var dropSeen = false, lastMoveT = performance.now(), lastPulse = 0;
+  var lastTrailX = cx, lastTrailY = cy;
   var raf = null, lastFrame = 0;
 
   var slabs = Array.prototype.map.call(
@@ -137,6 +155,35 @@
         (s.y + bob).toFixed(1) + "px) rotate(" + rot.toFixed(2) + "deg)";
     });
 
+    /* Droplet: stiffer spring than the caustic lag, stretches along its
+       heading with speed, squashes back as it settles. Idle water
+       breathes: a soft pulse ring when the mouse rests. */
+    if (droplet && dropSeen) {
+      dropVX = (dropVX + (cx - dropX) * 0.16 * dt) * Math.pow(0.72, dt);
+      dropVY = (dropVY + (cy - dropY) * 0.16 * dt) * Math.pow(0.72, dt);
+      dropX += dropVX * dt; dropY += dropVY * dt;
+      var dsp = Math.hypot(dropVX, dropVY);
+      if (dsp > 1.6) {
+        var want = Math.atan2(dropVY, dropVX);
+        var diff = want - heading;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        heading += diff * Math.min(1, 0.35 * dt);
+      }
+      var stretchT = 1 + Math.min(0.55, dsp * 0.04);
+      stretch += (stretchT - stretch) * Math.min(1, 0.3 * dt);
+      dropScale += (dropScaleT - dropScale) * Math.min(1, 0.22 * dt);
+      droplet.style.transform = "translate(" + dropX.toFixed(1) + "px," +
+        dropY.toFixed(1) + "px) translate(-50%,-50%) rotate(" +
+        heading.toFixed(3) + "rad) scale(" +
+        (dropScale * stretch).toFixed(3) + "," +
+        (dropScale / Math.sqrt(stretch)).toFixed(3) + ")";
+      if (now - lastMoveT > 2600 && now - lastPulse > 2800 &&
+          !document.hidden) {
+        lastPulse = now; spawnWake(cx, cy, false);
+      }
+    }
+
     var moving = Math.abs(vx) > 0.00008 || Math.abs(vy) > 0.00008 ||
       Math.abs(cx - lagX) > 0.4 || Math.abs(cy - lagY) > 0.4 || slabs.length;
     raf = moving ? requestAnimationFrame(frame) : null;
@@ -175,6 +222,22 @@
     }
   }
 
+  function spawnTrail(x, y, speed, dx, dy) {
+    if (!trailPool.length) return;
+    var el = trailPool[trailIdx++ % trailPool.length];
+    var size = 10 + Math.min(18, speed * 11) + Math.random() * 5;
+    el.style.width = el.style.height = size.toFixed(0) + "px";
+    el.style.left = x + "px"; el.style.top = y + "px";
+    if (el.getAnimations) el.getAnimations().forEach(function (a) { a.cancel(); });
+    var drift = 10 + speed * 14;
+    el.animate([
+      { transform: "translate(-50%,-50%) scale(1)", opacity: 0.98 },
+      { transform: "translate(calc(-50% + " + (-dx * drift).toFixed(0) +
+          "px),calc(-50% + " + (-dy * drift - 16).toFixed(0) +
+          "px)) scale(0.25)", opacity: 0 }
+    ], { duration: 1600 + Math.random() * 700, easing: "cubic-bezier(.2,.7,.3,1)" });
+  }
+
   function onMove(e) {
     cx = e.clientX; cy = e.clientY;
     tx = (cx / innerWidth - 0.5) * 2;
@@ -188,6 +251,27 @@
     lastX = cx; lastY = cy; lastT = now;
     /* Shed wake by distance travelled: any mouse motion through the
        water leaves ripples, faster motion leaves them denser. */
+    lastMoveT = now;
+    if (!coarse) {
+      if (!dropSeen) {
+        dropSeen = true; dropX = cx; dropY = cy;
+        lastTrailX = cx; lastTrailY = cy;
+        root.classList.add("has-drop-cursor");
+        droplet.classList.add("seen");
+      }
+      /* Continuous trail: interpolate beads along the travelled segment
+         so even a fast flick leaves an unbroken stream in the water. */
+      var seg = Math.hypot(cx - lastTrailX, cy - lastTrailY);
+      if (seg >= 15) {
+        var steps = Math.min(14, Math.floor(seg / 15));
+        var ux = (cx - lastTrailX) / seg, uy = (cy - lastTrailY) / seg;
+        for (var si = 1; si <= steps; si++) {
+          spawnTrail(lastTrailX + ux * 15 * si, lastTrailY + uy * 15 * si,
+            pointerSpeed, ux, uy);
+        }
+        lastTrailX += ux * 15 * steps; lastTrailY += uy * 15 * steps;
+      }
+    }
     travel += dist;
     if (!coarse && travel > 110 && now - lastWake > 80 &&
         Math.hypot(cx - lastWakeX, cy - lastWakeY) > 30) {
@@ -202,6 +286,34 @@
     spawnWake(e.clientX, e.clientY, true);
     cx = e.clientX; cy = e.clientY; kick();
   }, { passive: true });
+  if (!coarse) {
+    window.addEventListener("pointerdown", function () {
+      dropScaleT = 0.72; droplet.classList.add("is-down");
+    }, { passive: true });
+    window.addEventListener("pointerup", function () {
+      droplet.classList.remove("is-down");
+      dropScaleT = droplet.classList.contains("is-link") ? 1.65 :
+        droplet.classList.contains("is-text") ? 0.55 : 1;
+      spawnWake(cx, cy, false); /* release splash */
+    }, { passive: true });
+    document.addEventListener("pointerover", function (e) {
+      var t = e.target;
+      var isText = !!(t.closest && t.closest("input,textarea,select"));
+      var isLink = !isText && !!(t.closest && t.closest(
+        "a,button,.arch-stage,.sample-chip,[role='tab'],label"));
+      droplet.classList.toggle("is-text", isText);
+      droplet.classList.toggle("is-link", isLink);
+      if (!droplet.classList.contains("is-down")) {
+        dropScaleT = isText ? 0.55 : isLink ? 1.65 : 1;
+      }
+    }, { passive: true });
+    document.documentElement.addEventListener("mouseleave", function () {
+      droplet.classList.remove("seen");
+    });
+    document.documentElement.addEventListener("mouseenter", function (e) {
+      if (dropSeen) { droplet.classList.add("seen"); spawnWake(e.clientX, e.clientY, false); }
+    });
+  }
 
   /* ---------- Scroll = water depth ---------- */
   var scrollTick = false;

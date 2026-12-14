@@ -36,6 +36,7 @@ _lock = threading.Lock()
 _proposed = None
 _lstm = None
 _samples_cache = None
+_samples_lock = threading.Lock()
 
 DISPLAY_NAMES = {
     "textcnn": "TextCNN",
@@ -224,37 +225,62 @@ def _decode_samples():
     global _samples_cache
     if _samples_cache is not None:
         return _samples_cache
+    # One decode only: samples + challenges fire together on page load,
+    # and parallel decodes of 3,000 stories starved the demo CPU for
+    # over a minute, leaving the sample chips empty (audit 2026-12-15).
+    with _samples_lock:
+        if _samples_cache is not None:
+            return _samples_cache
+        return _decode_samples_locked()
+
+
+def _decode_samples_locked():
+    global _samples_cache
     vocab, class_map = _load_vocab()
     id_to_word = {i: w for w, i in vocab.items()}
     id_to_class = {i: w for w, i in class_map.items()}
     data = np.load(ROOT / "data" / "processed" / "test.npz")
     proposed = np.load(EXPERIMENTS / "predictions" / "proposed_test_predictions.npz")
     lstm = np.load(EXPERIMENTS / "predictions" / "lstm_test_predictions.npz")
+    # Materialise each array ONCE: NpzFile.__getitem__ re-decompresses
+    # the whole array on every access, so indexing data["mem_ids"][idx]
+    # inside the loop cost ~71s and the sample chips never appeared
+    # (audit 2026-12-15). Same values, read once.
+    mem_ids = data["mem_ids"]
+    question_ids = data["question_ids"]
+    labels = data["labels"]
+    tasks = data["tasks"]
+    proposed_pred = proposed["y_pred"]
+    proposed_prob = proposed["y_prob"]
+    lstm_pred = lstm["y_pred"]
+    lstm_prob = lstm["y_prob"]
     samples = []
-    for idx in range(len(data["labels"])):
+    for idx in range(len(labels)):
         sentences = []
-        for row in data["mem_ids"][idx]:
+        for row in mem_ids[idx]:
+            if not row.any():
+                continue
             tokens = [id_to_word[int(t)] for t in row if int(t) != 0]
             if tokens:
                 sentences.append(_detokenize(tokens))
         q_tokens = [
-            id_to_word[int(t)] for t in data["question_ids"][idx] if int(t) != 0
+            id_to_word[int(t)] for t in question_ids[idx] if int(t) != 0
         ]
         samples.append(
             {
                 "id": int(idx),
-                "task": int(data["tasks"][idx]),
+                "task": int(tasks[idx]),
                 "sentences": sentences,
                 "story": " ".join(sentences),
                 "question": _detokenize(q_tokens),
-                "answer": id_to_class[int(data["labels"][idx])],
-                "proposed_prediction": id_to_class[int(proposed["y_pred"][idx])],
+                "answer": id_to_class[int(labels[idx])],
+                "proposed_prediction": id_to_class[int(proposed_pred[idx])],
                 "proposed_confidence": float(
-                    proposed["y_prob"][idx][int(proposed["y_pred"][idx])]
+                    proposed_prob[idx][int(proposed_pred[idx])]
                 ),
-                "lstm_prediction": id_to_class[int(lstm["y_pred"][idx])],
+                "lstm_prediction": id_to_class[int(lstm_pred[idx])],
                 "lstm_confidence": float(
-                    lstm["y_prob"][idx][int(lstm["y_pred"][idx])]
+                    lstm_prob[idx][int(lstm_pred[idx])]
                 ),
             }
         )
