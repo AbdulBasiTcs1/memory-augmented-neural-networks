@@ -65,6 +65,32 @@
   }
   layer("light-rays");
   layer("caustic-field");
+
+  /* ---------- Real refraction (WATER v5) ----------
+   * The water itself warps: an SVG turbulence + displacement filter on
+   * the hero water and the fixed page water. Pointer motion stirs it
+   * (energy from speed), a press splashes it, and it settles back with
+   * a decaying oscillation like a disturbed surface. Idle water keeps
+   * a faint breathing refraction so the surface is never dead glass.
+   * Scale updates are throttled to ~30fps and skipped when unchanged,
+   * so a settled surface costs nothing. */
+  var refractNS = "http://www.w3.org/2000/svg";
+  var refractSvg = document.createElementNS(refractNS, "svg");
+  refractSvg.setAttribute("aria-hidden", "true");
+  refractSvg.setAttribute("style",
+    "position:absolute;width:0;height:0;overflow:hidden");
+  refractSvg.innerHTML =
+    '<defs><filter id="water-refract" x="-6%" y="-6%" width="112%" height="112%">' +
+    '<feTurbulence id="water-turb" type="fractalNoise" ' +
+    'baseFrequency="0.0075 0.011" numOctaves="2" seed="7" result="n"/>' +
+    '<feDisplacementMap id="water-disp" in="SourceGraphic" in2="n" ' +
+    'scale="3.5" xChannelSelector="R" yChannelSelector="G"/>' +
+    "</filter></defs>";
+  document.body.appendChild(refractSvg);
+  root.classList.add("water-refract");
+  var dispEl = refractSvg.querySelector("#water-disp");
+  var turbEl = refractSvg.querySelector("#water-turb");
+  var refractEnergy = 0, refractPhase = 0, lastDisp = -1, lastTurb = 0;
   var bubbleLayer = layer("ambient-bubbles");
   var wakeLayer = layer("wake-layer");
   /* Cursor droplet + pooled wake trail (fine pointer only): the mouse
@@ -141,6 +167,13 @@
         f.mass = Math.max(0.55, Math.min(1.6, r.width / 220));
         f.max = Math.min(34, 26 / f.mass);
         f.radius = Math.min(380, 230 + r.width * 0.35);
+        /* Surface tension: glass floating inside a vessel (hero hops in
+           the playground panel) bobs against its walls, never escapes
+           the panel edge as the dark-mode audit showed it doing. */
+        if (el.closest(".hero-play")) {
+          f.max = Math.min(f.max, 11);
+          f.radius = Math.min(f.radius, 240);
+        }
         el.classList.add("floater");
         return f;
       });
@@ -189,6 +222,22 @@
     lagX += (cx - lagX) * 0.07 * dt;
     lagY += (cy - lagY) * 0.07 * dt;
     pointerSpeed *= Math.pow(0.92, dt);
+
+    /* Refraction: stirred energy rings down like a settling surface.
+       Ambient breathing keeps idle water alive at a whisper. */
+    refractEnergy *= Math.pow(0.965, dt);
+    refractPhase += dt * (0.22 + refractEnergy * 0.12);
+    var dispScale = 3.2 + Math.sin(now / 2400) * 0.9 +
+      refractEnergy * 9 * (0.78 + 0.22 * Math.sin(refractPhase));
+    dispScale = Math.max(1.6, Math.min(30, dispScale));
+    if (Math.abs(dispScale - lastDisp) > 0.12 && now - lastTurb > 33) {
+      lastDisp = dispScale; lastTurb = now;
+      dispEl.setAttribute("scale", dispScale.toFixed(2));
+      /* Slow flow-field drift so the warp never looks like static glass */
+      var bf = 0.0075 + Math.sin(now / 9000) * 0.0016;
+      turbEl.setAttribute("baseFrequency",
+        bf.toFixed(5) + " " + (bf * 1.47).toFixed(5));
+    }
 
     /* Only touch CSS vars when they visibly changed: idle bob must not
        force a full-page style recalc every frame. */
@@ -356,6 +405,9 @@
     var dist = Math.hypot(cx - lastX, cy - lastY);
     var dtms = Math.max(1, now - lastT);
     pointerSpeed = pointerSpeed * 0.6 + (dist / dtms) * 0.4;
+    /* Every motion stirs the surface; fast motion stirs it hard. */
+    refractEnergy = Math.min(2.6,
+      refractEnergy + Math.min(0.34, dist / dtms * 0.16));
     curVX = curVX * 0.65 + ((cx - lastX) / dtms * 16.667) * 0.35;
     curVY = curVY * 0.65 + ((cy - lastY) / dtms * 16.667) * 0.35;
     lastX = cx; lastY = cy; lastT = now;
@@ -394,6 +446,7 @@
   window.addEventListener("pointermove", onMove, { passive: true });
   window.addEventListener("pointerdown", function (e) {
     spawnWake(e.clientX, e.clientY, true);
+    refractEnergy = Math.min(3.2, refractEnergy + 1.5); /* splash */
     cx = e.clientX; cy = e.clientY; kick();
   }, { passive: true });
   if (!coarse) {

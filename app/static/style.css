@@ -1742,3 +1742,27 @@ html.has-drop-cursor select{cursor:pointer}
 @media (prefers-reduced-motion:reduce){
   .floater{translate:none;rotate:none;filter:none}
 }
+
+/* =====================================================================
+ * WATER v5 (2026-12-15 03:20 run): real refraction.
+ * Audit finding: cursor, wake and floating glass all moved, but the
+ * water background itself was a still photograph — the surface never
+ * warped, so the mouse was felt at the pointer, not in the water.
+ * Now interaction.js injects an SVG turbulence/displacement filter
+ * (html.water-refract) over the hero water and the fixed page water:
+ * motion stirs it, a press splashes it, it rings down and settles,
+ * idle water breathes at a whisper. Overscaled so displacement never
+ * exposes an edge. Reduced motion never gets the filter (JS returns
+ * before injection); the guard below is belt and braces.
+ * ===================================================================== */
+html.water-refract .hero-bg{
+  filter:url(#water-refract)
+    saturate(calc(1.06 + var(--speed)*.25))
+    brightness(calc(1 + var(--speed)*.05))}
+html.water-refract body::after{
+  filter:url(#water-refract) saturate(1.05);
+  transform:scale(1.045)}
+@media (prefers-reduced-motion:reduce){
+  html.water-refract .hero-bg,html.water-refract body::after{
+    filter:none;transform:none}
+}
