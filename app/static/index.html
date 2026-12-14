@@ -63,6 +63,7 @@
 <div class="wrap" id="top">
 
   <section class="hero">
+    <div class="hero-bg" aria-hidden="true"></div>
     <div class="hero-text">
       <h1>Memory that <em>reasons.</em></h1>
       <p class="hero-lead">
@@ -79,21 +80,23 @@
       <p class="hero-note">All numbers come from the locked test set of 3,000 stories, read live from the project benchmark files.</p>
     </div>
 
-    <div class="lattice-panel">
-      <div class="lattice-head">
-        <span class="lattice-title">3D neuron core · live attention scene</span>
-        <span class="lattice-spec">d = 64 · 50 memory sentences · 3 hops</span>
+    <div class="memory-slab slab-a" aria-hidden="true">John picked up the apple.</div>
+    <div class="memory-slab slab-b" aria-hidden="true">John went to the kitchen.</div>
+    <aside class="hero-play" aria-label="Example question answering preview">
+      <div class="hero-play-head"><span>Question-answering playground</span><span class="example-tag">Example preview</span></div>
+      <span class="hero-play-label">Story context</span>
+      <div class="hero-story"><p>John picked up the apple.</p><p>John went to the kitchen.</p></div>
+      <span class="hero-play-label">Query</span>
+      <div class="hero-query">Where is the apple?</div>
+      <span class="hero-play-label">Reasoning hops</span>
+      <div class="hero-hops">
+        <div><strong>Hop 1</strong><span>Locate → pick up apple</span></div>
+        <div><strong>Hop 2</strong><span>Action → move to kitchen</span></div>
+        <div><strong>Hop 3</strong><span>Resolve → location = kitchen</span></div>
       </div>
-      <div id="scene3d"></div>
-      <div class="scene-bar">
-        <span id="sceneLabel">Live preview scene. Run a story and this becomes the model's real attention.</span>
-        <div class="hop-buttons" role="group" aria-label="Hop selector">
-          <button data-hop="0" class="hop-btn" type="button">Hop 1</button>
-          <button data-hop="1" class="hop-btn" type="button">Hop 2</button>
-          <button data-hop="2" class="hop-btn active" type="button">Hop 3</button>
-        </div>
-      </div>
-    </div>
+      <div class="hero-answer"><span aria-hidden="true">✓</span> Answer → <strong>kitchen</strong></div>
+      <a class="primary-btn hero-run" href="#playground">Run live playground</a>
+    </aside>
   </section>
 
   <main>
@@ -168,6 +171,22 @@
         <button class="hop-tab" data-hop="0" type="button" role="tab" aria-selected="false">Hop 1</button>
         <button class="hop-tab" data-hop="1" type="button" role="tab" aria-selected="false">Hop 2</button>
         <button class="hop-tab active" data-hop="2" type="button" role="tab" aria-selected="true">Hop 3</button>
+      </div>
+    </div>
+
+    <div class="lattice-panel">
+      <div class="lattice-head">
+        <span class="lattice-title">Live attention scene · real hop weights</span>
+        <span class="lattice-spec">d = 64 · 50 memory sentences · 3 hops</span>
+      </div>
+      <div id="scene3d"></div>
+      <div class="scene-bar">
+        <span id="sceneLabel">Live preview scene. Run a story and this becomes the model's real attention.</span>
+        <div class="hop-buttons" role="group" aria-label="Hop selector">
+          <button data-hop="0" class="hop-btn" type="button">Hop 1</button>
+          <button data-hop="1" class="hop-btn" type="button">Hop 2</button>
+          <button data-hop="2" class="hop-btn active" type="button">Hop 3</button>
+        </div>
       </div>
     </div>
     <div class="replay-row">
@@ -359,5 +378,6 @@
 <script src="/static/app.js"></script>
 <script src="/static/chat.js"></script>
 <script src="/static/theme.js"></script>
+<script src="/static/interaction.js"></script>
 </body>
 </html>
