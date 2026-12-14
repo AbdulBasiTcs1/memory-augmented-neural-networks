@@ -1,11 +1,10 @@
-/* Theme toggle: light and dark, one design system.
+/* Locked A2 theme control: light and dark, one design system.
  *
- * The initial theme is set before first paint by the inline script in
- * index.html (saved choice in localStorage, otherwise the operating
- * system preference). This file only handles the toggle button: it
- * flips the data-theme attribute on <html>, saves the choice, and
- * broadcasts a "themechange" event so the charts (app.js) and the 3D
- * scene (scene3d.js) can repaint with the matching palette.
+ * First visit is light (set before first paint in index.html). A saved
+ * choice in localStorage wins on later visits. The segmented Light/Dark
+ * control flips data-theme on <html>, saves the choice, keeps
+ * aria-pressed in sync, and broadcasts "themechange" so charts (app.js)
+ * and the 3D neuron scene (scene3d.js) repaint in the matching palette.
  */
 "use strict";
 
@@ -14,17 +13,30 @@
     return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   }
 
-  function applyTheme(theme) {
+  function syncButtons(theme) {
+    document.querySelectorAll("[data-theme-choice]").forEach(function (btn) {
+      var active = btn.getAttribute("data-theme-choice") === theme;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function applyTheme(theme, save) {
+    theme = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", theme);
-    try { window.localStorage.setItem("mann-theme", theme); } catch (e) { /* private mode */ }
+    if (save !== false) {
+      try { window.localStorage.setItem("mann-theme", theme); } catch (e) { /* private mode */ }
+    }
+    syncButtons(theme);
     window.dispatchEvent(new CustomEvent("themechange", { detail: { theme: theme } }));
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    var btn = document.getElementById("themeToggle");
-    if (!btn) return;
-    btn.addEventListener("click", function () {
-      applyTheme(currentTheme() === "dark" ? "light" : "dark");
+    syncButtons(currentTheme());
+    document.querySelectorAll("[data-theme-choice]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        applyTheme(btn.getAttribute("data-theme-choice"), true);
+      });
     });
   });
 

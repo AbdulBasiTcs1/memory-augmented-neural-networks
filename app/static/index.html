@@ -5,15 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Memory Augmented Neural Networks: Story Question Answering</title>
 <script>
-  /* Set the theme before first paint: saved choice first, then the
-   * operating system preference. Kept tiny and inline on purpose. */
+  /* Set the theme before first paint. Locked A2 rule: a saved choice
+   * wins; a first visit is always light, regardless of OS preference. */
   (function () {
     var theme = null;
     try { theme = window.localStorage.getItem("mann-theme"); } catch (e) { theme = null; }
-    if (theme !== "light" && theme !== "dark") {
-      theme = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
-        ? "dark" : "light";
-    }
+    if (theme !== "light" && theme !== "dark") theme = "light";
     document.documentElement.setAttribute("data-theme", theme);
   })();
 </script>
@@ -45,10 +42,16 @@
       <a href="#architecture">Architecture</a>
     </nav>
     <div class="topbar-actions">
-      <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle color theme">
-        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-      </button>
+      <div id="themeToggle" class="theme-toggle" role="group" aria-label="Color theme">
+        <button class="theme-choice" data-theme-choice="light" type="button" aria-pressed="true" aria-label="Use light theme">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span>Light</span>
+        </button>
+        <button class="theme-choice" data-theme-choice="dark" type="button" aria-pressed="false" aria-label="Use dark theme">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span>Dark</span>
+        </button>
+      </div>
       <a class="github-btn" href="https://github.com/AbdulBasiTcs1/memory-augmented-neural-networks" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>
         <span>GitHub</span>
@@ -61,11 +64,11 @@
 
   <section class="hero">
     <div class="hero-text">
-      <h1>A neural network that remembers</h1>
+      <h1>Memory that <em>reasons.</em></h1>
       <p class="hero-lead">
-        An end-to-end differentiable memory network that reads multi-hop stories and retrieves
-        exact supporting facts. The LSTM baseline squeezes the same story into one fixed vector
-        and loses the fact. Run both models below and watch the difference, live.
+        Three hops through stored facts. The memory network keeps every story sentence separate,
+        retrieves the supporting facts in sequence, and shows its attention. The LSTM squeezes the
+        same story into one fixed vector and loses the fact.
       </p>
       <div class="stat-chips" id="statChips">
         <span class="stat-chip"><span class="chip-dot" aria-hidden="true"></span><span id="chipProposed">loading</span></span>
@@ -78,7 +81,7 @@
 
     <div class="lattice-panel">
       <div class="lattice-head">
-        <span class="lattice-title">3D memory lattice · live attention scene</span>
+        <span class="lattice-title">3D neuron core · live attention scene</span>
         <span class="lattice-spec">d = 64 · 50 memory sentences · 3 hops</span>
       </div>
       <div id="scene3d"></div>
@@ -97,7 +100,7 @@
 
   <section id="playground" class="section">
     <div class="section-head">
-      <h2>Playground</h2>
+      <h2>Story playground</h2>
       <p class="section-lead">Test multi-hop story comprehension against the recurrent baseline. Pick a real test story, or write your own.</p>
     </div>
     <div class="pg-grid">
@@ -187,7 +190,7 @@
 
   <section id="challenges" class="section">
     <div class="section-head">
-      <h2>Challenge mode</h2>
+      <h2>Challenge the memory.</h2>
       <p class="section-lead">
         Real Task 2 and Task 3 stories from the locked test set, found from the recorded test predictions:
         the LSTM baseline answers them wrong and the proposed memory network answers them right.
@@ -199,7 +202,7 @@
 
   <section id="whatif" class="section">
     <div class="section-head">
-      <h2>What if editor</h2>
+      <h2>What if</h2>
       <p class="section-lead">
         Load a sample story, change a location word in any sentence, or edit a sentence directly, then run
         both models again. If the model truly reads the story, its answer and its attention must move with your edit.
@@ -211,8 +214,12 @@
           <label class="field-label-sm" for="whatifSelect">Sample story</label>
           <select id="whatifSelect"></select>
         </div>
-        <span id="whatifQuestion" class="whatif-question"></span>
+        <div class="whatif-question-block">
+          <span class="field-label-sm">Question</span>
+          <span id="whatifQuestion" class="whatif-question"></span>
+        </div>
       </div>
+      <p class="whatif-instruction">Change one fact. Watch attention move.</p>
       <div id="whatifEditor" class="whatif-editor"></div>
       <div class="run-row">
         <button id="whatifRun" class="primary-btn" type="button">Run edited story</button>
@@ -224,7 +231,7 @@
 
   <section id="results" class="section">
     <div class="section-head">
-      <h2>Results</h2>
+      <h2>Results that prove memory.</h2>
       <p class="section-lead">Evaluated on the locked test set of 3,000 stories, 1,000 per task, across three bAbI reasoning tasks. Read live from the project benchmark files on every load.</p>
     </div>
     <div class="metric-grid">
@@ -285,8 +292,8 @@
 
   <section id="architecture" class="section">
     <div class="section-head">
-      <h2>Architecture</h2>
-      <p class="section-lead">Eight connected stages from raw story sentences to the final answer distribution. Click or hover any stage to read what it does, in plain language, with the real tensor shapes.</p>
+      <h2>Inside the memory network.</h2>
+      <p class="section-lead">Seven connected stages from raw story sentences to the final answer distribution. Residual + LayerNorm happens inside every hop. Click or hover any stage to read what it does, in plain language, with the real tensor shapes.</p>
     </div>
     <div id="archFlow" class="arch-grid"></div>
     <div id="archDetail" class="card arch-detail">
@@ -319,6 +326,12 @@
   </footer>
 
 </div>
+
+<nav class="mobile-bottom-nav" aria-label="Mobile">
+  <a href="#playground">Playground</a>
+  <a href="#results">Results</a>
+  <a href="#architecture">Architecture</a>
+</nav>
 
 <button id="chatToggle" class="chat-toggle" type="button">
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
