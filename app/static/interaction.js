@@ -9,7 +9,11 @@
  *  - panels tilt toward the pointer, edge light + sheen track it, and
  *    spring back on leave;
  *  - magnetic jelly buttons that squash on press;
- *  - ambient wobbling bubbles, scroll-depth water tint, liquid nav pill.
+ *  - ambient wobbling bubbles, scroll-depth water tint, liquid nav pill;
+ *  - scrolling is a current (WATER v6): scroll velocity impulses a
+ *    spring (--current/--current-v) so glass lags, overshoots and
+ *    settles, surface layers shear against deep layers, and the
+ *    refraction is stirred by the flow.
  * Transform/opacity/CSS-vars only, one rAF loop, passive listeners.
  * Reduced motion: no wake/parallax/ambient. Coarse pointer: touch
  * ripple only, no tilt/magnetic.
@@ -91,6 +95,10 @@
   var dispEl = refractSvg.querySelector("#water-disp");
   var turbEl = refractSvg.querySelector("#water-turb");
   var refractEnergy = 0, refractPhase = 0, lastDisp = -1, lastTurb = 0;
+  /* Scroll current (WATER v6): displacement + velocity of the lag
+     spring. Scroll events impulse it; the frame loop settles it. */
+  var flowY = 0, flowVY = 0, lastFlowY = 99;
+  var lastScrollY = window.scrollY || 0;
   var bubbleLayer = layer("ambient-bubbles");
   var wakeLayer = layer("wake-layer");
   /* Cursor droplet + pooled wake trail (fine pointer only): the mouse
@@ -223,6 +231,25 @@
     lagY += (cy - lagY) * 0.07 * dt;
     pointerSpeed *= Math.pow(0.92, dt);
 
+    /* Scroll current: under-damped spring home, so a fast scroll
+       leaves the glass lagging behind the page, overshooting past
+       rest, then settling like a disturbed water column. Only
+       writes CSS vars while visibly moving; settled = zero cost. */
+    flowVY = (flowVY - flowY * 0.06 * dt) * Math.pow(0.88, dt);
+    flowY += flowVY * dt;
+    var curMax = coarse ? 10 : 16;
+    if (flowY > curMax) { flowY = curMax; flowVY *= 0.4; }
+    if (flowY < -curMax) { flowY = -curMax; flowVY *= 0.4; }
+    if (Math.abs(flowY) < 0.05 && Math.abs(flowVY) < 0.012) {
+      flowY = 0; flowVY = 0;
+    }
+    if (Math.abs(flowY - lastFlowY) > 0.04) {
+      lastFlowY = flowY;
+      setVar("--current", flowY.toFixed(2) + "px");
+      setVar("--current-v",
+        Math.max(-1, Math.min(1, flowVY / 2.6)).toFixed(3));
+    }
+
     /* Refraction: stirred energy rings down like a settling surface.
        Ambient breathing keeps idle water alive at a whisper. */
     refractEnergy *= Math.pow(0.965, dt);
@@ -342,7 +369,8 @@
     }
 
     var moving = Math.abs(vx) > 0.00008 || Math.abs(vy) > 0.00008 ||
-      Math.abs(cx - lagX) > 0.4 || Math.abs(cy - lagY) > 0.4 || slabs.length;
+      Math.abs(cx - lagX) > 0.4 || Math.abs(cy - lagY) > 0.4 ||
+      flowY !== 0 || flowVY !== 0 || slabs.length;
     raf = moving ? requestAnimationFrame(frame) : null;
     if (!raf) lastFrame = 0;
   }
@@ -480,9 +508,21 @@
     });
   }
 
-  /* ---------- Scroll = water depth ---------- */
+  /* ---------- Scroll = water depth + current (WATER v6) ---------- */
   var scrollTick = false;
   window.addEventListener("scroll", function () {
+    /* Impulse the current spring from real scroll travel. Clamped
+       so an anchor jump reads as a strong flow, not a teleport
+       fling; the flow also stirs the refraction surface. */
+    var delta = scrollY - lastScrollY;
+    lastScrollY = scrollY;
+    if (delta) {
+      flowVY = Math.max(-2.6, Math.min(2.6,
+        flowVY + Math.max(-260, Math.min(260, delta)) * 0.014));
+      refractEnergy = Math.min(2.6,
+        refractEnergy + Math.min(0.45, Math.abs(delta) / 700));
+      kick();
+    }
     if (scrollTick) return; scrollTick = true;
     requestAnimationFrame(function () {
       var max = document.documentElement.scrollHeight - innerHeight;

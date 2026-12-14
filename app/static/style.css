@@ -1766,3 +1766,45 @@ html.water-refract body::after{
   html.water-refract .hero-bg,html.water-refract body::after{
     filter:none;transform:none}
 }
+
+/* =====================================================================
+ * WATER v6 (2026-12-15 04:20 run): scroll current + inertia.
+ * Audit finding: the mouse water was alive, but scrolling moved the
+ * page rigidly — glass, bubbles and caustics translated as one solid
+ * sheet, so the water column had no flow. Now scroll velocity
+ * impulses a spring in interaction.js (--current displacement,
+ * --current-v velocity) and each depth layer answers differently:
+ * surface layers (caustics, bubbles, light rays) shear and drift
+ * against the flow, sections lag gently, cards lag a little more
+ * inside them, hero glass and slabs float on the current. Fixed
+ * controls (topbar, chat, bottom nav) stay anchored for usability.
+ * Displacement uses the individual translate property so it composes
+ * with reveal/tilt/parallax transforms instead of fighting them.
+ * Reduced motion never receives the vars (JS returns first); the
+ * guard below is belt and braces.
+ * ===================================================================== */
+:root{--current:0px;--current-v:0}
+/* Content depth: sections lag the page, cards lag inside sections */
+.section{translate:0 var(--current)}
+.card{translate:0 calc(var(--current)*.38)}
+.hero-text{translate:0 calc(var(--current)*.55)}
+.hero-play{translate:0 calc(var(--current)*.9)}
+.memory-slab{translate:0 calc(var(--current)*1.35)}
+/* Surface depth: water layers shear against the flow, overscaled
+   so the drift never exposes an edge */
+.caustic-field{
+  transform:translateY(calc(var(--current)*-1.5))
+    skewY(calc(var(--current-v)*1.1deg)) scale(1.07)}
+.ambient-bubbles{
+  transform:translateY(calc(var(--current)*-2.3))
+    skewY(calc(var(--current-v)*.7deg))}
+.light-rays{translate:0 calc(var(--current)*-1.1)}
+html.water-refract body::after{translate:0 calc(var(--current)*-.8)}
+/* Flow brightens the surface a whisper, like light on moving water */
+.caustic-field{opacity:calc(.62 + var(--current-v)*var(--current-v)*.3)}
+@media (prefers-reduced-motion:reduce){
+  .section,.card,.hero-text,.hero-play,.memory-slab,.light-rays{
+    translate:none}
+  .caustic-field,.ambient-bubbles{transform:none}
+  html.water-refract body::after{translate:none}
+}
