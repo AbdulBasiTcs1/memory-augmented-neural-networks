@@ -1,107 +1,274 @@
-/* A2 interaction layer: continuous mouse-reactive liquid glass.
- * Transform/opacity only, rAF + lerp, passive listeners.
- * Disabled for reduced motion; tilt disabled on coarse pointers. */
+/* Wateristic glass-morphic interaction engine (Abdul verdict 2026-12-15).
+ *
+ * The pointer is a body moving through water:
+ *  - spring-integrated parallax (--px/--py) with real velocity (--vx/--vy,
+ *    --speed), so layers overshoot, settle and lag like liquid;
+ *  - a caustic light field that trails the cursor with lag (--lag-x/y);
+ *  - wake ripple rings + droplets shed while the mouse moves, capped;
+ *  - floating memory slabs with inertia, rotation and bob;
+ *  - panels tilt toward the pointer, edge light + sheen track it, and
+ *    spring back on leave;
+ *  - magnetic jelly buttons that squash on press;
+ *  - ambient wobbling bubbles, scroll-depth water tint, liquid nav pill.
+ * Transform/opacity/CSS-vars only, one rAF loop, passive listeners.
+ * Reduced motion: no wake/parallax/ambient. Coarse pointer: touch
+ * ripple only, no tilt/magnetic.
+ */
 (function () {
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var coarse = window.matchMedia("(pointer: coarse)").matches;
   var root = document.documentElement;
 
-  /* Scroll reveal + bottom-nav active state (also under reduced motion:
-     reveal becomes instant via CSS). */
+  /* ---------- Reveal + nav active state (all motion modes) ---------- */
   var revealEls = document.querySelectorAll(".section, .card, .arch-stage, .metric-card");
   revealEls.forEach(function (el) { el.classList.add("reveal"); });
+  var sectionIds = ["playground", "explain", "challenges", "whatif", "results", "architecture"];
   if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (e.isIntersecting) { e.target.classList.add("revealed"); io.unobserve(e.target); }
       });
-    }, { threshold: 0.08 });
+    }, { threshold: 0.06 });
     revealEls.forEach(function (el) { io.observe(el); });
-    var navLinks = document.querySelectorAll(".mobile-bottom-nav a");
+    var navLinks = document.querySelectorAll(".topbar nav a, .mobile-bottom-nav a");
     var secIO = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (!e.isIntersecting) return;
         navLinks.forEach(function (a) {
-          a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id);
+          var on = a.getAttribute("href") === "#" + e.target.id;
+          a.classList.toggle("active", on);
+          a.classList.toggle("nav-active", on);
         });
       });
-    }, { rootMargin: "-40% 0px -55% 0px" });
-    ["playground", "results", "architecture"].forEach(function (id) {
+    }, { rootMargin: "-38% 0px -55% 0px" });
+    sectionIds.forEach(function (id) {
       var s = document.getElementById(id); if (s) secIO.observe(s);
     });
   } else {
     revealEls.forEach(function (el) { el.classList.add("revealed"); });
   }
 
+  /* Theme flip = water colour change */
+  window.addEventListener("themechange", function () {
+    root.classList.add("theme-flip");
+    setTimeout(function () { root.classList.remove("theme-flip"); }, 1200);
+  });
+
   if (reduced) return;
 
-  /* Bubbles in hero */
-  var hero = document.querySelector(".hero");
-  if (hero) {
-    var layer = document.createElement("div");
-    layer.className = "bubble-layer"; layer.setAttribute("aria-hidden", "true");
-    for (var i = 0; i < 22; i++) {
-      var b = document.createElement("span");
-      var size = 4 + Math.random() * 16;
-      b.style.width = b.style.height = size + "px";
-      b.style.left = (Math.random() * 100) + "%";
-      b.style.animationDuration = (9 + Math.random() * 14) + "s";
-      b.style.animationDelay = (-Math.random() * 18) + "s";
-      layer.appendChild(b);
-    }
-    hero.appendChild(layer);
+  /* ---------- Ambient water layers ---------- */
+  function layer(cls) {
+    var d = document.createElement("div");
+    d.className = cls; d.setAttribute("aria-hidden", "true");
+    document.body.appendChild(d); return d;
+  }
+  layer("light-rays");
+  layer("caustic-field");
+  var bubbleLayer = layer("ambient-bubbles");
+  var wakeLayer = layer("wake-layer");
+  var bubbleCount = coarse ? 14 : 26;
+  for (var i = 0; i < bubbleCount; i++) {
+    var b = document.createElement("span");
+    var size = 4 + Math.random() * 20;
+    b.style.width = b.style.height = size.toFixed(0) + "px";
+    b.style.left = (Math.random() * 100) + "%";
+    b.style.animationDuration = (11 + Math.random() * 16) + "s";
+    b.style.animationDelay = (-Math.random() * 22) + "s";
+    b.style.opacity = (0.35 + Math.random() * 0.5).toFixed(2);
+    bubbleLayer.appendChild(b);
   }
 
-  /* Lerped parallax: background least, slabs most, text counter-moves. */
-  var tx = 0, ty = 0, cx = 0, cy = 0, raf = null;
-  function frame() {
-    cx += (tx - cx) * 0.055; cy += (ty - cy) * 0.055;
-    root.style.setProperty("--px", cx.toFixed(4));
-    root.style.setProperty("--py", cy.toFixed(4));
-    if (Math.abs(tx - cx) > 0.0004 || Math.abs(ty - cy) > 0.0004) {
-      raf = requestAnimationFrame(frame);
-    } else { raf = null; }
+  /* ---------- Spring pointer physics ---------- */
+  var tx = 0, ty = 0;          // target, -1..1
+  var px = 0, py = 0;          // spring position
+  var vx = 0, vy = 0;          // spring velocity
+  var cx = innerWidth / 2, cy = innerHeight * 0.4;   // raw cursor px
+  var lagX = cx, lagY = cy;    // caustic lag position
+  var lastX = cx, lastY = cy, lastT = performance.now();
+  var pointerSpeed = 0;        // px/ms, smoothed
+  var raf = null, lastFrame = 0;
+
+  var slabs = Array.prototype.map.call(
+    document.querySelectorAll(".memory-slab"), function (el, idx) {
+      return { el: el, x: 0, y: 0, vx: 0, vy: 0, phase: idx * 2.4, depth: idx ? 0.8 : 1.15 };
+    });
+
+  function setVar(name, value) { root.style.setProperty(name, value); }
+  frame._px = 99; frame._py = 99; frame._lx = -9999; frame._ly = -9999;
+
+  function frame(now) {
+    var dt = Math.min(32, now - (lastFrame || now)) / 16.667; // in 60fps units
+    lastFrame = now;
+    /* Spring: stiffness pulls to target, damping is water drag.
+       Under-damped on purpose so layers overshoot and settle. */
+    var k = 0.045, damp = 0.86;
+    vx = (vx + (tx - px) * k * dt) * Math.pow(damp, dt);
+    vy = (vy + (ty - py) * k * dt) * Math.pow(damp, dt);
+    px += vx * dt; py += vy * dt;
+    lagX += (cx - lagX) * 0.07 * dt;
+    lagY += (cy - lagY) * 0.07 * dt;
+    pointerSpeed *= Math.pow(0.92, dt);
+
+    /* Only touch CSS vars when they visibly changed: idle bob must not
+       force a full-page style recalc every frame. */
+    if (Math.abs(px - frame._px) > 0.0006 || Math.abs(py - frame._py) > 0.0006 ||
+        Math.abs(lagX - frame._lx) > 0.6 || Math.abs(lagY - frame._ly) > 0.6) {
+      frame._px = px; frame._py = py; frame._lx = lagX; frame._ly = lagY;
+      setVar("--px", px.toFixed(4));
+      setVar("--py", py.toFixed(4));
+      setVar("--vx", Math.max(-1, Math.min(1, vx * 6)).toFixed(4));
+      setVar("--vy", Math.max(-1, Math.min(1, vy * 6)).toFixed(4));
+      setVar("--speed", Math.min(1, pointerSpeed * 1.4).toFixed(4));
+      setVar("--lag-x", lagX.toFixed(1) + "px");
+      setVar("--lag-y", lagY.toFixed(1) + "px");
+    }
+
+    /* Slabs: inertia toward parallax target + idle bob + tilt by velocity */
+    var t = now / 1000;
+    slabs.forEach(function (s) {
+      var gx = px * 30 * s.depth, gy = py * 20 * s.depth;
+      s.vx = (s.vx + (gx - s.x) * 0.03 * dt) * Math.pow(0.88, dt);
+      s.vy = (s.vy + (gy - s.y) * 0.03 * dt) * Math.pow(0.88, dt);
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      var bob = Math.sin(t * 0.9 + s.phase) * 7;
+      var rot = Math.sin(t * 0.6 + s.phase) * 1.4 + s.vx * 0.55;
+      s.el.style.transform = "translate(" + s.x.toFixed(1) + "px," +
+        (s.y + bob).toFixed(1) + "px) rotate(" + rot.toFixed(2) + "deg)";
+    });
+
+    var moving = Math.abs(vx) > 0.00008 || Math.abs(vy) > 0.00008 ||
+      Math.abs(cx - lagX) > 0.4 || Math.abs(cy - lagY) > 0.4 || slabs.length;
+    raf = moving ? requestAnimationFrame(frame) : null;
+    if (!raf) lastFrame = 0;
   }
+  function kick() { if (!raf) { lastFrame = 0; raf = requestAnimationFrame(frame); } }
+
+  /* ---------- Wake ripples + droplets (capped) ---------- */
+  var wakeCount = 0, lastWake = 0, lastWakeX = -999, lastWakeY = -999, travel = 0;
+  function spawnWake(x, y, big) {
+    if (wakeCount > 26) return;
+    var ring = document.createElement("span");
+    ring.className = "wake-ring";
+    var size = big ? 190 : 90 + Math.min(90, pointerSpeed * 90);
+    ring.style.width = ring.style.height = size + "px";
+    ring.style.left = x + "px"; ring.style.top = y + "px";
+    wakeLayer.appendChild(ring); wakeCount++;
+    if (big) {
+      var r2 = document.createElement("span");
+      r2.className = "wake-ring r2";
+      r2.style.width = r2.style.height = (size * 1.7) + "px";
+      r2.style.left = x + "px"; r2.style.top = y + "px";
+      wakeLayer.appendChild(r2); wakeCount++;
+      setTimeout(function () { r2.remove(); wakeCount--; }, 1700);
+    }
+    setTimeout(function () { ring.remove(); wakeCount--; }, 1250);
+    if (!big && Math.random() < 0.5 && wakeCount <= 26) {
+      var drop = document.createElement("span");
+      drop.className = "wake-drop";
+      var ds = 5 + Math.random() * 9;
+      drop.style.width = drop.style.height = ds + "px";
+      drop.style.left = (x + (Math.random() - 0.5) * 46) + "px";
+      drop.style.top = (y + (Math.random() - 0.5) * 30) + "px";
+      wakeLayer.appendChild(drop); wakeCount++;
+      setTimeout(function () { drop.remove(); wakeCount--; }, 950);
+    }
+  }
+
   function onMove(e) {
-    tx = (e.clientX / window.innerWidth - 0.5) * 2;
-    ty = (e.clientY / window.innerHeight - 0.5) * 2;
-    root.style.setProperty("--cursor-x", e.clientX + "px");
-    root.style.setProperty("--cursor-y", e.clientY + "px");
-    if (!raf) raf = requestAnimationFrame(frame);
+    cx = e.clientX; cy = e.clientY;
+    tx = (cx / innerWidth - 0.5) * 2;
+    ty = (cy / innerHeight - 0.5) * 2;
+    setVar("--cursor-x", cx + "px");
+    setVar("--cursor-y", cy + "px");
+    var now = performance.now();
+    var dist = Math.hypot(cx - lastX, cy - lastY);
+    var dtms = Math.max(1, now - lastT);
+    pointerSpeed = pointerSpeed * 0.6 + (dist / dtms) * 0.4;
+    lastX = cx; lastY = cy; lastT = now;
+    /* Shed wake by distance travelled: any mouse motion through the
+       water leaves ripples, faster motion leaves them denser. */
+    travel += dist;
+    if (!coarse && travel > 110 && now - lastWake > 80 &&
+        Math.hypot(cx - lastWakeX, cy - lastWakeY) > 30) {
+      spawnWake(cx, cy, false);
+      travel = 0;
+      lastWake = now; lastWakeX = cx; lastWakeY = cy;
+    }
+    kick();
   }
   window.addEventListener("pointermove", onMove, { passive: true });
+  window.addEventListener("pointerdown", function (e) {
+    spawnWake(e.clientX, e.clientY, true);
+    cx = e.clientX; cy = e.clientY; kick();
+  }, { passive: true });
 
-  /* Panel specular tracking + 3D tilt */
+  /* ---------- Scroll = water depth ---------- */
+  var scrollTick = false;
+  window.addEventListener("scroll", function () {
+    if (scrollTick) return; scrollTick = true;
+    requestAnimationFrame(function () {
+      var max = document.documentElement.scrollHeight - innerHeight;
+      setVar("--depth", (max > 0 ? Math.min(1, scrollY / max) : 0).toFixed(4));
+      scrollTick = false;
+    });
+  }, { passive: true });
+
+  /* ---------- Panel tilt + sheen tracking, spring return ---------- */
   var tiltEls = document.querySelectorAll(
-    ".hero-play, .card, .arch-stage, .stat-chip, .hero-hops div");
+    ".hero-play, .card, .arch-stage, .stat-chip, .hero-hops div, .lattice-panel");
   tiltEls.forEach(function (el) {
     el.classList.add("tilt");
     el.addEventListener("pointermove", function (e) {
       var r = el.getBoundingClientRect();
       var mx = (e.clientX - r.left) / r.width, my = (e.clientY - r.top) / r.height;
-      el.style.setProperty("--mx", (mx * 100) + "%");
-      el.style.setProperty("--my", (my * 100) + "%");
+      el.style.setProperty("--mx", (mx * 100).toFixed(1) + "%");
+      el.style.setProperty("--my", (my * 100).toFixed(1) + "%");
       if (!coarse) {
-        var max = el.classList.contains("hero-play") ? 3.2 : 4.5;
+        var max = el.classList.contains("hero-play") ? 4.2 :
+          el.classList.contains("stat-chip") ? 7 : 5.5;
+        el.style.transition = "transform .18s ease-out";
         el.style.transform = "perspective(1100px) rotateX(" + ((0.5 - my) * max).toFixed(2) +
-          "deg) rotateY(" + ((mx - 0.5) * max).toFixed(2) + "deg) translateY(-2px)";
+          "deg) rotateY(" + ((mx - 0.5) * max).toFixed(2) + "deg) translateY(-3px) scale(1.006)";
       }
     }, { passive: true });
-    el.addEventListener("pointerleave", function () { el.style.transform = ""; });
+    el.addEventListener("pointerleave", function () {
+      el.style.transition = "transform .7s cubic-bezier(.2,1.5,.3,1)";
+      el.style.transform = "";
+      el.style.setProperty("--mx", "50%"); el.style.setProperty("--my", "50%");
+    });
+  });
+  /* Sheen tracking on smaller glass too */
+  document.querySelectorAll(".topbar-inner, .primary-btn, .ghost-btn, .sample-chip, .chat-toggle, .github-btn")
+    .forEach(function (el) {
+      el.addEventListener("pointermove", function (e) {
+        var r = el.getBoundingClientRect();
+        el.style.setProperty("--mx", (((e.clientX - r.left) / r.width) * 100).toFixed(1) + "%");
+        el.style.setProperty("--my", (((e.clientY - r.top) / r.height) * 100).toFixed(1) + "%");
+      }, { passive: true });
+    });
+
+  /* ---------- Magnetic jelly buttons ---------- */
+  var jellyEls = document.querySelectorAll(
+    ".primary-btn, .ghost-btn, .sample-chip, .chat-chip, .theme-choice, .hop-btn, .seg-btn, .hop-tab, .github-btn, .chat-toggle");
+  jellyEls.forEach(function (el) {
+    if (!coarse) {
+      el.addEventListener("pointermove", function (e) {
+        var r = el.getBoundingClientRect();
+        var dx = (e.clientX - r.left - r.width / 2) * 0.16;
+        var dy = (e.clientY - r.top - r.height / 2) * 0.26;
+        el.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)";
+      }, { passive: true });
+      el.addEventListener("pointerleave", function () {
+        el.style.transition = "transform .55s cubic-bezier(.2,1.6,.3,1)";
+        el.style.transform = "";
+        setTimeout(function () { el.style.transition = ""; }, 580);
+      });
+    }
+    el.addEventListener("pointerdown", function () {
+      el.classList.remove("jelly"); void el.offsetWidth; el.classList.add("jelly");
+    }, { passive: true });
   });
 
-  /* Magnetic buttons/chips */
-  if (!coarse) {
-    document.querySelectorAll(".primary-btn, .ghost-btn, .sample-chip, .theme-choice, .hop-btn, .seg-btn")
-      .forEach(function (el) {
-        el.addEventListener("pointermove", function (e) {
-          var r = el.getBoundingClientRect();
-          var dx = (e.clientX - r.left - r.width / 2) * 0.14;
-          var dy = (e.clientY - r.top - r.height / 2) * 0.22;
-          el.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)";
-        }, { passive: true });
-        el.addEventListener("pointerleave", function () { el.style.transform = ""; });
-      });
-  }
+  kick(); /* start slab bob + settle */
 })();
