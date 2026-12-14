@@ -112,6 +112,68 @@
       return { el: el, x: 0, y: 0, vx: 0, vy: 0, phase: idx * 2.4, depth: idx ? 0.8 : 1.15 };
     });
 
+  /* ---------- Proximity displacement field (WATER v4) ----------
+   * Floating glass objects part around the passing cursor like objects
+   * on water: radial push + tangential swirl + wake drag along the
+   * cursor's own velocity, then an under-damped spring settles them
+   * back with overshoot. Displacement uses the individual translate /
+   * rotate properties so it composes with tilt (transform), magnetic
+   * pull (transform) and jelly squash (scale) instead of fighting
+   * them. An object under the cursor itself settles (force fades
+   * inside its bounds) so click targets never run away. Fine
+   * pointers only; centres are cached in document coordinates and
+   * re-read in one batch, never per frame. */
+  var curVX = 0, curVY = 0;    // cursor velocity, px per 60fps frame
+  var floaters = [];
+  var FLOAT_SEL = ".stat-chip,.hero-hops div,.sample-chip,.arch-stage," +
+    ".metric-card,.challenge-card";
+  function collectFloaters() {
+    if (coarse) return;
+    var seen = new Map();
+    floaters.forEach(function (f) { seen.set(f.el, f); });
+    floaters = Array.prototype.map.call(
+      document.querySelectorAll(FLOAT_SEL), function (el) {
+        var f = seen.get(el) || { el: el, x: 0, y: 0, vx: 0, vy: 0, rot: 0, glow: -1 };
+        var r = el.getBoundingClientRect();
+        f.w = r.width; f.h = r.height;
+        f.cx = r.left + r.width / 2 + scrollX - f.x;
+        f.cy = r.top + r.height / 2 + scrollY - f.y;
+        f.mass = Math.max(0.55, Math.min(1.6, r.width / 220));
+        f.max = Math.min(34, 26 / f.mass);
+        f.radius = Math.min(380, 230 + r.width * 0.35);
+        el.classList.add("floater");
+        return f;
+      });
+  }
+  collectFloaters();
+  if (!coarse) {
+    var collectTimer = null;
+    var queueCollect = function () {
+      clearTimeout(collectTimer);
+      collectTimer = setTimeout(collectFloaters, 350);
+    };
+    if ("MutationObserver" in window) {
+      new MutationObserver(function (muts) {
+        /* Only re-collect when real floating glass was added; wake
+           rings and trail beads mutate the DOM constantly. */
+        for (var i = 0; i < muts.length; i++) {
+          var nodes = muts[i].addedNodes;
+          for (var j = 0; j < nodes.length; j++) {
+            var n = nodes[j];
+            if (n.nodeType === 1 && n.matches &&
+                (n.matches(FLOAT_SEL) || n.querySelector(FLOAT_SEL))) {
+              queueCollect(); return;
+            }
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+    window.addEventListener("resize", queueCollect, { passive: true });
+    window.addEventListener("load", queueCollect);
+    setTimeout(collectFloaters, 1800); /* after async chips/cards render */
+    setInterval(function () { if (!document.hidden) collectFloaters(); }, 6000);
+  }
+
   function setVar(name, value) { root.style.setProperty(name, value); }
   frame._px = 99; frame._py = 99; frame._lx = -9999; frame._ly = -9999;
 
@@ -154,6 +216,52 @@
       s.el.style.transform = "translate(" + s.x.toFixed(1) + "px," +
         (s.y + bob).toFixed(1) + "px) rotate(" + rot.toFixed(2) + "deg)";
     });
+
+    /* Floaters: part around the cursor, swirl, wake-drag, spring back */
+    curVX *= Math.pow(0.86, dt); curVY *= Math.pow(0.86, dt);
+    for (var fi = 0; fi < floaters.length; fi++) {
+      var f = floaters[fi];
+      var fdx = (f.cx - scrollX) - cx, fdy = (f.cy - scrollY) - cy;
+      var fd = Math.hypot(fdx, fdy);
+      var active = Math.abs(f.x) > 0.05 || Math.abs(f.y) > 0.05 ||
+        Math.abs(f.vx) > 0.02 || Math.abs(f.vy) > 0.02;
+      if (fd >= f.radius && !active) continue;
+      if (fd < f.radius && cx > -9000) {
+        var fall = Math.pow(1 - fd / f.radius, 1.5);
+        if (Math.abs(fdx) < f.w / 2 && Math.abs(fdy) < f.h / 2) fall *= 0.1;
+        var ux = fdx / (fd || 1), uy = fdy / (fd || 1);
+        /* Strong enough to read at half radius (~11px) and unmistakable
+           near the object (~20px+); speed adds a bow wave. */
+        var push = fall * (1.5 + Math.min(2.2, pointerSpeed * 1.6)) / f.mass;
+        f.vx += (ux * push - uy * push * 0.38 +
+          curVX * fall * 0.03 / f.mass) * dt;
+        f.vy += (uy * push + ux * push * 0.38 +
+          curVY * fall * 0.03 / f.mass) * dt;
+      }
+      f.vx = (f.vx - f.x * 0.05 * dt) * Math.pow(0.90, dt);
+      f.vy = (f.vy - f.y * 0.05 * dt) * Math.pow(0.90, dt);
+      f.vx = Math.max(-7, Math.min(7, f.vx));
+      f.vy = Math.max(-7, Math.min(7, f.vy));
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      var disp = Math.hypot(f.x, f.y);
+      if (disp > f.max) { f.x *= f.max / disp; f.y *= f.max / disp; disp = f.max; }
+      var rot = Math.max(-2.6, Math.min(2.6, f.vx * 0.55 + f.x * 0.045));
+      if (disp < 0.12 && Math.abs(f.vx) < 0.05 && Math.abs(f.vy) < 0.05) {
+        if (f.glow !== 0) {
+          f.x = f.y = f.rot = 0; f.glow = 0;
+          f.el.style.translate = ""; f.el.style.rotate = "";
+          f.el.style.setProperty("--float", "0");
+        }
+        continue;
+      }
+      f.el.style.translate = f.x.toFixed(1) + "px " + f.y.toFixed(1) + "px";
+      f.el.style.rotate = rot.toFixed(2) + "deg";
+      var glow = Math.min(1, disp / f.max);
+      if (Math.abs(glow - f.glow) > 0.03) {
+        f.glow = glow;
+        f.el.style.setProperty("--float", glow.toFixed(2));
+      }
+    }
 
     /* Droplet: stiffer spring than the caustic lag, stretches along its
        heading with speed, squashes back as it settles. Idle water
@@ -248,6 +356,8 @@
     var dist = Math.hypot(cx - lastX, cy - lastY);
     var dtms = Math.max(1, now - lastT);
     pointerSpeed = pointerSpeed * 0.6 + (dist / dtms) * 0.4;
+    curVX = curVX * 0.65 + ((cx - lastX) / dtms * 16.667) * 0.35;
+    curVY = curVY * 0.65 + ((cy - lastY) / dtms * 16.667) * 0.35;
     lastX = cx; lastY = cy; lastT = now;
     /* Shed wake by distance travelled: any mouse motion through the
        water leaves ripples, faster motion leaves them denser. */
@@ -309,6 +419,8 @@
     }, { passive: true });
     document.documentElement.addEventListener("mouseleave", function () {
       droplet.classList.remove("seen");
+      cx = cy = -9999; curVX = curVY = 0; /* floaters settle home */
+      kick();
     });
     document.documentElement.addEventListener("mouseenter", function (e) {
       if (dropSeen) { droplet.classList.add("seen"); spawnWake(e.clientX, e.clientY, false); }

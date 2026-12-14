@@ -1720,3 +1720,25 @@ html.has-drop-cursor select{cursor:pointer}
 @media (prefers-reduced-motion:reduce){
   .cursor-drop,.trail-drop{display:none}
 }
+
+/* =====================================================================
+ * WATER v4 (2026-12-15 02:20 run): proximity displacement field.
+ * Audit finding: the cursor droplet and wake moved, but the glass
+ * objects themselves sat dead still unless directly hovered, so the
+ * water only existed at the pointer. Now floating glass (stat pills,
+ * hero hops, sample chips, architecture stages, metric and challenge
+ * cards) parts around the passing cursor with radial push, swirl and
+ * wake drag, then springs home with overshoot (interaction.js).
+ * Displacement uses translate/rotate so it composes with tilt,
+ * magnetic pull and jelly squash. --float (0..1 displacement) lifts
+ * brightness/saturation as an object is displaced, like light
+ * catching a bobbing surface. Coarse pointers and reduced motion
+ * never receive the physics.
+ * ===================================================================== */
+.floater{
+  filter:brightness(calc(1 + var(--float,0)*.07))
+    saturate(calc(1 + var(--float,0)*.22));
+}
+@media (prefers-reduced-motion:reduce){
+  .floater{translate:none;rotate:none;filter:none}
+}
