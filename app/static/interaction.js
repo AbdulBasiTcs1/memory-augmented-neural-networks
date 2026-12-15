@@ -13,7 +13,11 @@
  *  - scrolling is a current (WATER v6): scroll velocity impulses a
  *    spring (--current/--current-v) so glass lags, overshoots and
  *    settles, surface layers shear against deep layers, and the
- *    refraction is stirred by the flow.
+ *    refraction is stirred by the flow;
+ *  - typography is liquid (WATER v7): headings carry their own fine
+ *    refraction filter, stirred by cursor proximity and speed (and
+ *    by the scroll current on touch), warping like type seen through
+ *    a disturbed surface, then settling back to perfectly crisp.
  * Transform/opacity/CSS-vars only, one rAF loop, passive listeners.
  * Reduced motion: no wake/parallax/ambient. Coarse pointer: touch
  * ripple only, no tilt/magnetic.
@@ -89,11 +93,38 @@
     'baseFrequency="0.0075 0.011" numOctaves="2" seed="7" result="n"/>' +
     '<feDisplacementMap id="water-disp" in="SourceGraphic" in2="n" ' +
     'scale="3.5" xChannelSelector="R" yChannelSelector="G"/>' +
+    "</filter>" +
+    /* Liquid type (WATER v7): finer grain than the water filter so
+       letterforms ripple instead of melting; scale rests at 0. */
+    '<filter id="type-refract" x="-12%" y="-30%" width="124%" height="160%">' +
+    '<feTurbulence id="type-turb" type="fractalNoise" ' +
+    'baseFrequency="0.013 0.021" numOctaves="2" seed="11" result="n"/>' +
+    '<feDisplacementMap id="type-disp" in="SourceGraphic" in2="n" ' +
+    'scale="0" xChannelSelector="R" yChannelSelector="G"/>' +
     "</filter></defs>";
   document.body.appendChild(refractSvg);
   root.classList.add("water-refract");
   var dispEl = refractSvg.querySelector("#water-disp");
   var turbEl = refractSvg.querySelector("#water-turb");
+  var typeDispEl = refractSvg.querySelector("#type-disp");
+  var typeTurbEl = refractSvg.querySelector("#type-turb");
+  var typeEnergy = 0, typeVel = 0, lastTypeScale = -1, lastTypeT = 0;
+  var headings = [];
+  function collectHeadings() {
+    headings = Array.prototype.map.call(
+      document.querySelectorAll(
+        ".hero h1.liquid-heading,.section-head h2,.footer-title"),
+      function (el) {
+        var r = el.getBoundingClientRect();
+        return { l: r.left + scrollX, t: r.top + scrollY,
+                 r: r.right + scrollX, b: r.bottom + scrollY };
+      });
+  }
+  collectHeadings();
+  window.addEventListener("resize", collectHeadings, { passive: true });
+  window.addEventListener("load", collectHeadings);
+  setTimeout(collectHeadings, 1800);
+  setInterval(function () { if (!document.hidden) collectHeadings(); }, 6000);
   var refractEnergy = 0, refractPhase = 0, lastDisp = -1, lastTurb = 0;
   /* Scroll current (WATER v6): displacement + velocity of the lag
      spring. Scroll events impulse it; the frame loop settles it. */
@@ -264,6 +295,44 @@
       var bf = 0.0075 + Math.sin(now / 9000) * 0.0016;
       turbEl.setAttribute("baseFrequency",
         bf.toFixed(5) + " " + (bf * 1.47).toFixed(5));
+    }
+
+    /* Liquid type: proximity + speed stir the heading surface.
+       Energy is a spring, so a fast sweep overshoots and rings down;
+       at rest the scale returns to exactly 0 and type is crisp.
+       The scroll current stirs it too, which is how touch feels it. */
+    var typeTarget = Math.min(0.55, Math.abs(flowVY) * 0.24);
+    if (!coarse && cx > -9000) {
+      var docX = cx + scrollX, docY = cy + scrollY, near = 1e9;
+      for (var hi = 0; hi < headings.length; hi++) {
+        var hd = headings[hi];
+        var hdx = Math.max(hd.l - docX, 0, docX - hd.r);
+        var hdy = Math.max(hd.t - docY, 0, docY - hd.b);
+        var hdist = Math.hypot(hdx, hdy);
+        if (hdist < near) near = hdist;
+      }
+      var prox = Math.max(0, 1 - near / 340);
+      typeTarget = Math.max(typeTarget,
+        prox * prox * (0.38 + Math.min(0.85, pointerSpeed * 0.9)));
+    }
+    typeVel = (typeVel + (typeTarget - typeEnergy) * 0.09 * dt) *
+      Math.pow(0.82, dt);
+    typeEnergy += typeVel * dt;
+    if (typeEnergy < 0.004 && Math.abs(typeVel) < 0.002 &&
+        typeTarget === 0) { typeEnergy = 0; typeVel = 0; }
+    var typeScale = typeEnergy <= 0 ? 0 :
+      Math.min(17, typeEnergy * 15 *
+        (0.82 + 0.18 * Math.sin(refractPhase * 1.7)));
+    if ((Math.abs(typeScale - lastTypeScale) > 0.1 ||
+         (typeScale === 0 && lastTypeScale !== 0)) &&
+        now - lastTypeT > 33) {
+      lastTypeScale = typeScale; lastTypeT = now;
+      typeDispEl.setAttribute("scale", typeScale.toFixed(2));
+      if (typeScale > 0.1) {
+        var tbf = 0.013 + Math.sin(now / 5200) * 0.0022;
+        typeTurbEl.setAttribute("baseFrequency",
+          tbf.toFixed(5) + " " + (tbf * 1.62).toFixed(5));
+      }
     }
 
     /* Only touch CSS vars when they visibly changed: idle bob must not
@@ -475,6 +544,7 @@
   window.addEventListener("pointerdown", function (e) {
     spawnWake(e.clientX, e.clientY, true);
     refractEnergy = Math.min(3.2, refractEnergy + 1.5); /* splash */
+    typeVel += 0.55; /* press splashes the type surface too */
     cx = e.clientX; cy = e.clientY; kick();
   }, { passive: true });
   if (!coarse) {

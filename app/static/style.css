@@ -1808,3 +1808,44 @@ html.water-refract body::after{translate:0 calc(var(--current)*-.8)}
   .caustic-field,.ambient-bubbles{transform:none}
   html.water-refract body::after{translate:none}
 }
+
+/* =====================================================================
+ * WATER v7 (2026-12-15 05:20 run): liquid typography.
+ * Audit finding: water, glass, cursor and scroll all moved, but the
+ * headings were solid static gradient type, the one major surface
+ * the mouse could not touch. Now headings carry their own fine
+ * refraction filter (#type-refract, injected by interaction.js):
+ * cursor proximity and speed stir it, a press splashes it, the
+ * scroll current stirs it on touch, and it rings down to scale 0
+ * so resting type is perfectly crisp and readable. The existing
+ * specular drop-shadows are kept, composed after the warp.
+ * Reduced motion never gets the filter (JS returns before
+ * injection); the guard below is belt and braces.
+ * ===================================================================== */
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  html.water-refract .hero h1.liquid-heading,
+  html.water-refract .section-head h2,
+  html.water-refract .footer-title{
+    filter:url(#type-refract)
+      drop-shadow(0 1px 0 rgba(255,255,255,.8))
+      drop-shadow(0 12px 24px rgba(7,59,69,.3))
+      drop-shadow(calc(var(--vx)*-14px) 0 18px rgba(34,211,238,.45))}
+  html.water-refract[data-theme="dark"] .hero h1.liquid-heading,
+  html.water-refract[data-theme="dark"] .section-head h2,
+  html.water-refract[data-theme="dark"] .footer-title{
+    filter:url(#type-refract)
+      drop-shadow(0 2px 0 rgba(2,16,23,.5))
+      drop-shadow(calc(var(--vx)*-14px) 0 22px rgba(34,211,238,.6))}
+}
+@media (prefers-reduced-motion:reduce){
+  html.water-refract .hero h1.liquid-heading,
+  html.water-refract .section-head h2,
+  html.water-refract .footer-title{filter:none}
+}
+
+/* Audit defect fix (2026-12-15 05:20 run, queued from earlier pass):
+   challenge stories were capped at 128px with internal scroll, so
+   longer stories were cut mid-line inside the card. Stories now
+   show in full; the grid row grows and buttons stay aligned via
+   margin-top:auto on the card action. */
+.challenge-story{max-height:none;overflow:visible}
