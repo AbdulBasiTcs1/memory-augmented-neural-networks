@@ -128,15 +128,9 @@ function isDark() {
   return document.documentElement.getAttribute("data-theme") === "dark";
 }
 
-function accentRgb() {
-  return isDark() ? "34,211,238" : "8,145,178";
-}
-
-/* Stitch explainability rows: flat surface rows, the decisive sentence
- * in the soft navy primary container, and the attention weight as a
- * small mono alpha value on the right. Non decisive rows keep a faint
- * data driven tint of the primary color so the weight order still
- * reads at a glance. */
+/* Explainability rows (WATER v9): each row is a glass vessel filled
+ * to its attention weight, so depth reads at a glance and the
+ * decisive sentence holds the deepest water. */
 function renderSentences(result, hop) {
   var weights = result.hop_attention[hop];
   var top = topIndex(weights);
@@ -149,8 +143,10 @@ function renderSentences(result, hop) {
   result.sentences.forEach(function (sentence, i) {
     var w = weights[i] || 0;
     var isTop = i === top;
-    var style = isTop ? "" :
-      ' style="background:rgba(' + accentRgb() + "," + (0.03 + w * 0.15).toFixed(3) + ')"';
+    /* WATER v9: attention is water depth. --attn drives the liquid
+     * fill height inside the row (style.css), so the decisive
+     * sentence literally holds the deepest water. */
+    var style = ' style="--attn:' + Math.max(0, Math.min(1, w)).toFixed(3) + '"';
     html += '<div class="sentence-row' + (isTop ? " top" : "") + '"' + style + ">" +
       '<span class="idx">' + (i + 1) + "</span>" +
       '<span class="s-text">' + esc(sentence) + "</span>" +
