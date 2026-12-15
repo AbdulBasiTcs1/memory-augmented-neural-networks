@@ -1,0 +1,3 @@
+# Downloaded pretrained vectors (69 MB) are fetched by
+# src/generalised/embeddings.py, not committed.
+glove/
