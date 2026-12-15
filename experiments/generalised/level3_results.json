@@ -1,0 +1,49 @@
+{
+ "level": "level3",
+ "results": {
+  "E0_original_test": {
+   "n": 3000,
+   "accuracy": 0.8716666666666667
+  },
+  "E1_pool_swapped_test": {
+   "n": 3000,
+   "accuracy": 0.7723333333333333
+  },
+  "E2_heldout_entity_test": {
+   "n": 3000,
+   "accuracy": 0.11766666666666667
+  },
+  "acceptance_story": {
+   "story": [
+    "John went to the park.",
+    "Awais is in the library.",
+    "Awais has the book.",
+    "Maaz is in university.",
+    "Abbas has racket.",
+    "Abbas is in LT-3."
+   ],
+   "question": "Where is the book?",
+   "expected": "library",
+   "predicted": "library",
+   "correct": true
+  }
+ },
+ "train_samples": 54000,
+ "bpe_merges": 500,
+ "bpe_vocab_size": 552,
+ "embedding_dim": 64,
+ "epochs_run": 18,
+ "train_seconds": 1360,
+ "pretrained_embeddings": {
+  "source": "GloVe wiki-gigaword (Wikipedia 2014 + Gigaword 5)",
+  "init_rescale_to_std": 0.1,
+  "url": "https://github.com/piskvorky/gensim-data/releases/download/glove-wiki-gigaword-100/glove-wiki-gigaword-100.gz",
+  "dimension": 64,
+  "glove_dimension": 100,
+  "projection": "PCA 100d -> model dim",
+  "glove_words_used": 60000,
+  "bpe_symbols": 552,
+  "symbols_initialised_from_pretrained": 483,
+  "coverage": 0.8765880217785844
+ }
+}
