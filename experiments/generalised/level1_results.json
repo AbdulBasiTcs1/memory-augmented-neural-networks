@@ -1,0 +1,39 @@
+{
+ "level": "level1",
+ "results": {
+  "E0_original_test": {
+   "n": 3000,
+   "accuracy": 0.5886666666666667
+  },
+  "E1_pool_swapped_test": {
+   "n": 3000,
+   "accuracy": 0.5653333333333334
+  },
+  "E2_heldout_entity_test": {
+   "n": 3000,
+   "accuracy": 0.0
+  },
+  "acceptance_story": {
+   "story": [
+    "John went to the park.",
+    "Awais is in the library.",
+    "Awais has the book.",
+    "Maaz is in university.",
+    "Abbas has racket.",
+    "Abbas is in LT-3."
+   ],
+   "question": "Where is the book?",
+   "expected": "library",
+   "predicted": "university",
+   "correct": false
+  }
+ },
+ "train_samples": 81000,
+ "vocab_size": 194,
+ "answer_classes": 53,
+ "epochs_run": 12,
+ "train_seconds": 594,
+ "best_val_accuracy": 0.593833327293396,
+ "augmented_copies": 2,
+ "embedding_dim": 128
+}

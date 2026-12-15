@@ -1,7 +1,7 @@
 """Level 1: retrain the proposed memory network with entity swapping.
 
 Same architecture as Lab 4 (imported, not edited): 3 hops, residual +
-LayerNorm, positional encodings, embedding dim 64. What changes is
+LayerNorm, positional encodings, embedding dim 128 (more entities to represent). What changes is
 only the data and the vocabulary:
 
   training data : original 27,000 train samples + 27,000 entity-
@@ -49,13 +49,16 @@ from src.proposed_model import build_memory_network  # noqa: E402
 
 OUT_DIR = ROOT / "experiments" / "generalised"
 BATCH_SIZE = 128
-MAX_EPOCHS = 25
+MAX_EPOCHS = 30
+AUG_COPIES = 2        # 27k original + 54k swapped = 81k samples
+EMBEDDING_DIM = 128   # more capacity than Lab 4's 64: 54 places and
+                      # ~200 words to represent instead of 6 and 40
 
 
 def main():
     tf.keras.utils.set_random_seed(42)
     train, val, test = load_splits()
-    aug_train = augmented(train, copies=1, seed=777)
+    aug_train = augmented(train, copies=AUG_COPIES, seed=777)
     aug_val = augmented(val, copies=1, seed=778)
     full_train = train + aug_train
     full_val = val + aug_val
@@ -71,7 +74,8 @@ def main():
 
     model = build_memory_network(
         vocab_size=len(vocab), num_classes=len(class_map),
-        embedding_dim=64, name="level1_entity_swapped_memory_network",
+        embedding_dim=EMBEDDING_DIM,
+        name="level1_entity_swapped_memory_network",
     )
     model.compile(
         optimizer=keras.optimizers.Adam(0.001),
@@ -86,9 +90,14 @@ def main():
         validation_data=([v_mem, v_q], v_y),
         batch_size=BATCH_SIZE,
         epochs=MAX_EPOCHS,
-        callbacks=[keras.callbacks.EarlyStopping(
-            monitor="val_accuracy", patience=4,
-            restore_best_weights=True)],
+        callbacks=[
+            keras.callbacks.EarlyStopping(
+                monitor="val_accuracy", patience=6,
+                restore_best_weights=True),
+            keras.callbacks.ReduceLROnPlateau(
+                monitor="val_loss", factor=0.5, patience=3,
+                min_lr=1e-5),
+        ],
         verbose=2,
     )
     train_seconds = time.time() - start
@@ -115,6 +124,8 @@ def main():
         "epochs_run": epochs_run,
         "train_seconds": round(train_seconds),
         "best_val_accuracy": float(max(history.history["val_accuracy"])),
+        "augmented_copies": AUG_COPIES,
+        "embedding_dim": EMBEDDING_DIM,
     })
 
 
