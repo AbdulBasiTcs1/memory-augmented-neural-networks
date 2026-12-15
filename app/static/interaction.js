@@ -17,7 +17,11 @@
  *  - typography is liquid (WATER v7): headings carry their own fine
  *    refraction filter, stirred by cursor proximity and speed (and
  *    by the scroll current on touch), warping like type seen through
- *    a disturbed surface, then settling back to perfectly crisp.
+ *    a disturbed surface, then settling back to perfectly crisp;
+ *  - form fields are liquid vessels (WATER v8): a caustic pool
+ *    follows the pointer inside each field, the water level rises
+ *    on hover/focus/filled (CSS), and typing stirs the vessel and
+ *    the page refraction behind it.
  * Transform/opacity/CSS-vars only, one rAF loop, passive listeners.
  * Reduced motion: no wake/parallax/ambient. Coarse pointer: touch
  * ripple only, no tilt/magnetic.
@@ -656,6 +660,49 @@
       el.classList.remove("jelly"); void el.offsetWidth; el.classList.add("jelly");
     }, { passive: true });
   });
+
+  /* ---------- Liquid vessels (WATER v8) ----------
+   * Delegated, so dynamically rendered What If fields are vessels
+   * too. Pointer position feeds the in-field caustic pool; typing
+   * marks the field filled (level stays up), restarts the stir
+   * churn, and nudges the page refraction so the whole surface
+   * feels the keystrokes. Focus is a small splash. */
+  var FIELD_SEL = "textarea,input[type='text'],select,.chat-form input";
+  function syncFilled(el) {
+    el.classList.toggle("is-filled", !!(el.value && el.value.trim()));
+  }
+  document.querySelectorAll(FIELD_SEL).forEach(syncFilled);
+  setTimeout(function () {
+    document.querySelectorAll(FIELD_SEL).forEach(syncFilled);
+  }, 1800); /* after async sample story fills the playground */
+  document.addEventListener("pointermove", function (e) {
+    var el = e.target.closest && e.target.closest(FIELD_SEL);
+    if (!el) return;
+    var r = el.getBoundingClientRect();
+    el.style.setProperty("--mx",
+      (((e.clientX - r.left) / r.width) * 100).toFixed(1) + "%");
+    el.style.setProperty("--my",
+      (((e.clientY - r.top) / r.height) * 100).toFixed(1) + "%");
+  }, { passive: true });
+  document.addEventListener("input", function (e) {
+    var el = e.target.closest && e.target.closest(FIELD_SEL);
+    if (!el) return;
+    syncFilled(el);
+    el.classList.remove("is-stirring"); void el.offsetWidth;
+    el.classList.add("is-stirring");
+    refractEnergy = Math.min(2.6, refractEnergy + 0.09);
+    kick();
+  }, { passive: true });
+  document.addEventListener("change", function (e) {
+    var el = e.target.closest && e.target.closest(FIELD_SEL);
+    if (el) syncFilled(el);
+  }, { passive: true });
+  document.addEventListener("focusin", function (e) {
+    if (e.target.closest && e.target.closest(FIELD_SEL)) {
+      refractEnergy = Math.min(2.6, refractEnergy + 0.3);
+      kick();
+    }
+  }, { passive: true });
 
   kick(); /* start slab bob + settle */
 })();

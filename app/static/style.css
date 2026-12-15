@@ -1849,3 +1849,79 @@ html.water-refract body::after{translate:0 calc(var(--current)*-.8)}
    show in full; the grid row grows and buttons stay aligned via
    margin-top:auto on the card action. */
 .challenge-story{max-height:none;overflow:visible}
+
+/* =====================================================================
+ * WATER v8 (2026-12-15 06:20 run): liquid vessels.
+ * Audit finding: water, glass, cursor, scroll and type all moved, but
+ * the form fields, the surface the user actually touches to run the
+ * model, were flat frosted rectangles with a static focus ring. Now
+ * every field is a glass vessel holding water: a visible meniscus
+ * rests low, rises on hover, rises further on focus, and stays
+ * higher once filled; the surface line sloshes with pointer velocity
+ * (--vx), a caustic pool follows the pointer inside the field
+ * (--mx/--my, tracked in interaction.js), and typing stirs the
+ * vessel and the page water behind it. Tint stays light enough that
+ * story text keeps full contrast in both themes. Reduced motion:
+ * fixed level, no rise, no stir.
+ * ===================================================================== */
+@property --level{syntax:"<percentage>";inherits:false;initial-value:16%}
+textarea,input[type="text"],select,.chat-form input{
+  --level:14%;--mx:50%;--my:50%;
+  caret-color:#0891B2;
+  background-color:var(--surface-low);
+  background-image:
+    radial-gradient(260px circle at var(--mx) var(--my),
+      rgba(255,255,255,.5),rgba(103,232,249,.16) 45%,transparent 70%),
+    linear-gradient(calc(180deg + var(--vx,0)*7deg),
+      transparent calc(100% - var(--level) - 2px),
+      rgba(255,255,255,.55) calc(100% - var(--level)),
+      rgba(103,232,249,.55) calc(100% - var(--level) + 2px),
+      transparent calc(100% - var(--level) + 5px)),
+    linear-gradient(calc(180deg + var(--vx,0)*7deg),
+      transparent calc(100% - var(--level)),
+      rgba(34,211,238,.18) calc(100% - var(--level) + 1px),
+      rgba(8,145,178,.30) 100%),
+    linear-gradient(160deg,rgba(255,255,255,.62),rgba(255,255,255,.3));
+  transition:--level .9s cubic-bezier(.2,1.35,.3,1),
+    box-shadow .35s ease,border-color .35s ease,filter .3s ease}
+[data-theme="dark"] textarea,[data-theme="dark"] input[type="text"],
+[data-theme="dark"] select,[data-theme="dark"] .chat-form input{
+  caret-color:#67E8F9;
+  background-image:
+    radial-gradient(260px circle at var(--mx) var(--my),
+      rgba(165,243,252,.34),rgba(34,211,238,.14) 45%,transparent 70%),
+    linear-gradient(calc(180deg + var(--vx,0)*7deg),
+      transparent calc(100% - var(--level) - 2px),
+      rgba(207,250,254,.6) calc(100% - var(--level)),
+      rgba(34,211,238,.6) calc(100% - var(--level) + 2px),
+      transparent calc(100% - var(--level) + 5px)),
+    linear-gradient(calc(180deg + var(--vx,0)*7deg),
+      transparent calc(100% - var(--level)),
+      rgba(34,211,238,.16) calc(100% - var(--level) + 1px),
+      rgba(8,145,178,.34) 100%),
+    linear-gradient(160deg,rgba(10,44,58,.75),rgba(3,22,31,.6))}
+textarea:hover,input[type="text"]:hover,select:hover,
+.chat-form input:hover{--level:24%}
+textarea.is-filled,input[type="text"].is-filled,select.is-filled,
+.chat-form input.is-filled{--level:32%}
+textarea.is-filled:hover,input[type="text"].is-filled:hover,
+select.is-filled:hover,.chat-form input.is-filled:hover{--level:38%}
+textarea:focus,input[type="text"]:focus,select:focus,
+.chat-form input:focus{--level:44%}
+textarea::selection,input[type="text"]::selection{
+  background:rgba(34,211,238,.45);color:inherit}
+/* Typing stir: light churns inside the vessel for a beat */
+@keyframes vessel-stir{
+  0%{filter:brightness(1.14) saturate(1.35)}
+  55%{filter:brightness(1.05) saturate(1.15)}
+  100%{filter:none}}
+textarea.is-stirring,input[type="text"].is-stirring,
+.chat-form input.is-stirring{animation:vessel-stir .7s ease-out}
+@media (prefers-reduced-motion:reduce){
+  textarea,input[type="text"],select,.chat-form input{
+    --level:32%;transition:none;animation:none}
+  textarea:hover,input[type="text"]:hover,select:hover,
+  .chat-form input:hover,textarea:focus,input[type="text"]:focus,
+  select:focus,.chat-form input:focus,
+  textarea.is-filled,input[type="text"].is-filled{--level:32%}
+}
