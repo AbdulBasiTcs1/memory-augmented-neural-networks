@@ -1,0 +1,31 @@
+{
+ "level": "original_lab4_baseline",
+ "results": {
+  "E0_original_test": {
+   "n": 3000,
+   "accuracy": 0.8726666666666667
+  },
+  "E1_pool_swapped_test": {
+   "n": 3000,
+   "accuracy": 0.08933333333333333
+  },
+  "E2_heldout_entity_test": {
+   "n": 3000,
+   "accuracy": 0.0
+  },
+  "acceptance_story": {
+   "story": [
+    "John went to the park.",
+    "Awais is in the library.",
+    "Awais has the book.",
+    "Maaz is in university.",
+    "Abbas has racket.",
+    "Abbas is in LT-3."
+   ],
+   "question": "Where is the book?",
+   "expected": "library",
+   "predicted": "office",
+   "correct": false
+  }
+ }
+}
