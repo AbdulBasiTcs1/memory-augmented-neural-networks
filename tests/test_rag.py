@@ -81,3 +81,38 @@ def test_llm_reasoner_requires_key_and_prompt_is_built():
         "Where is the book?", ["Awais has the book."])
     assert "Awais has the book." in prompt
     assert "Where is the book?" in prompt
+
+
+def test_strict_one_word_contract():
+    from src.rag import strict_one_word
+
+    facts = ["Awais is in the library.", "Awais has the book."]
+    assert strict_one_word("library", facts) == "library"
+    assert strict_one_word("Library.", facts) == "library"
+    assert strict_one_word("unknown", facts) == "unknown"
+    # More than one word breaks the contract, even if correct.
+    assert strict_one_word("the library", facts) is None
+    assert strict_one_word("It is in the library", facts) is None
+    # A word absent from the facts is a hallucination.
+    assert strict_one_word("kitchen", facts) is None
+    assert strict_one_word("", facts) is None
+
+
+def test_gemini_reasoner_mocked_strict_one_word():
+    facts = ["Awais is in the library.", "Awais has the book."]
+    replies = iter(["the library", "library"])
+    with mock.patch.dict(os.environ,
+                         {"GEMINI_API_KEY": "test-key-not-real"},
+                         clear=True):
+        reasoner = LLMReasoner()
+        assert reasoner.provider == "gemini"
+        assert reasoner.model == "gemini-2.5-flash"
+        with mock.patch.object(
+                LLMReasoner, "_call_gemini",
+                side_effect=lambda prompt: next(replies)) as call:
+            # First reply breaks the contract, retry returns one word.
+            assert reasoner.answer("Where is the book?", facts) == "library"
+            assert call.call_count == 2
+            prompt = call.call_args_list[0].args[0]
+            assert "exactly one word" in prompt
+            assert "Awais is in the library." in prompt

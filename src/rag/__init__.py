@@ -11,6 +11,7 @@ from src.rag.reasoner import (
     ExtractiveFallbackReasoner,
     LLMReasoner,
     default_reasoner,
+    strict_one_word,
 )
 from src.rag.retriever import TfidfRetriever
 
@@ -20,4 +21,5 @@ __all__ = [
     "ExtractiveFallbackReasoner",
     "LLMReasoner",
     "default_reasoner",
+    "strict_one_word",
 ]

@@ -124,13 +124,25 @@ retrieve the relevant ones (TF-IDF, multi-hop: retrieve by the
 question, then retrieve again by the entities found), and let a
 reasoner answer over the retrieved facts.
 
-- With `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` set, the reasoner
-  is an LLM. Plugging one in is one environment variable.
-- With no key (this VM), the reasoner is a clearly labelled
-  rule-based extractive fallback: it parses generic patterns
-  ("X is in the Y", "X has the Z") with open vocabulary and
-  simulates the timeline. It is not an LLM and does not pretend
-  to be one. Its numbers are reported as its numbers.
+- With `GEMINI_API_KEY` set on the server (free tier, key from
+  Google AI Studio, default model `gemini-2.5-flash`), the
+  reasoner is Gemini. `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`
+  also work. The key lives only in the server environment,
+  never in frontend code or in this repo (see `.env.example`).
+- The web app playground has a "Random story, Gemini" mode:
+  any names and places are accepted, facts are retrieved, and
+  the answer shown is strictly one word. The prompt demands one
+  word and the server validates it: a multi-word reply, or a
+  word absent from the retrieved facts, is retried once and
+  then rejected in favour of the fallback, so the frontend can
+  never show a sentence or a hallucinated place.
+- With no key, or if the live API fails that contract, the
+  reasoner is a clearly labelled rule-based extractive
+  fallback: it parses generic patterns ("X is in the Y",
+  "X has the Z") with open vocabulary and simulates the
+  timeline. It is not an LLM and does not pretend to be one.
+  Its numbers are reported as its numbers, and the result card
+  states which source answered.
 
 This is the same idea as the memory network, grown up: external
 memory (the fact store), attention over it (retrieval), reasoning

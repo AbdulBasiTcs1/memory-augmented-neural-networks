@@ -212,6 +212,113 @@ def predict_lstm(sentences, question):
         return _lstm_predictor().predict(sentences, question)
 
 
+MAX_RANDOM_STORY_CHARS = 4000
+MAX_RANDOM_QUESTION_CHARS = 300
+
+
+def validate_random_input(story_text, question):
+    """Validation for the random story (Gemini RAG) mode.
+
+    Unlike the bAbI models there is no fixed vocabulary, so any
+    names and places are allowed. Length caps protect the free
+    API quota from a pasted book.
+    """
+    sentences = parse_story(story_text)
+    if not sentences:
+        raise ValueError(
+            "The story is empty. Paste a story first, with one fact "
+            "per sentence, for example: Awais is in the library.")
+    if not question or not question.strip():
+        raise ValueError("The question is empty. Ask a question about the story.")
+    if len(story_text) > MAX_RANDOM_STORY_CHARS:
+        raise ValueError(
+            f"The story is too long for this mode. Keep it under "
+            f"{MAX_RANDOM_STORY_CHARS} characters.")
+    if len(question) > MAX_RANDOM_QUESTION_CHARS:
+        raise ValueError(
+            f"The question is too long. Keep it under "
+            f"{MAX_RANDOM_QUESTION_CHARS} characters.")
+    if len(sentences) > MAX_SENTENCES:
+        sentences = sentences[-MAX_SENTENCES:]
+    return sentences, []
+
+
+def gemini_status():
+    """Whether a live LLM key is configured on the server.
+
+    Reports configuration only, never any part of a key.
+    """
+    import os
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    try:
+        from src.rag.reasoner import LLMReasoner
+
+        reasoner = LLMReasoner()
+        return {"configured": True, "provider": reasoner.provider,
+                "model": reasoner.model}
+    except RuntimeError:
+        return {"configured": False, "provider": None,
+                "model": os.environ.get("GEMINI_MODEL",
+                                        "gemini-2.5-flash")}
+
+
+def predict_gemini(sentences, question):
+    """Random story mode: retrieve facts, answer in one word.
+
+    With GEMINI_API_KEY set on the server the reasoner is Gemini
+    (free tier). With no key, or if the API call fails or breaks
+    the strict one-word contract, the clearly labelled offline
+    extractive fallback answers instead, so the frontend always
+    shows exactly one word and always says which source answered.
+    """
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    from src.rag import ExtractiveFallbackReasoner, RAGPipeline
+    from src.rag.reasoner import LLMReasoner, strict_one_word
+
+    start = time.perf_counter()
+    pipeline = RAGPipeline()
+    facts = pipeline.retrieve_facts(sentences, question)
+    source = "fallback"
+    note = ("Offline fallback answered (no Gemini key configured "
+            "on the server). Set GEMINI_API_KEY to use Gemini.")
+    prediction = ""
+    try:
+        reasoner = LLMReasoner()
+    except RuntimeError:
+        reasoner = None
+    if reasoner is not None:
+        try:
+            prediction = reasoner.answer(question, facts)
+            source = reasoner.provider
+            note = (f"{reasoner.provider.capitalize()} "
+                    f"({reasoner.model}) answered from the "
+                    f"retrieved facts only.")
+        except Exception:
+            prediction = ""
+            note = ("The live API could not give a strict one-word "
+                    "answer, so the offline fallback answered.")
+    if not prediction:
+        prediction = ExtractiveFallbackReasoner().answer(question, facts)
+    # Final server-side guarantee for the frontend contract.
+    word = strict_one_word(prediction, facts)
+    if word is None:
+        word = "unknown"
+    return {
+        "prediction": word,
+        "confidence": None,
+        "latency_ms": round((time.perf_counter() - start) * 1000.0, 3),
+        "attention": None,
+        "source": source,
+        "source_note": note,
+        "retrieved_facts": facts,
+        "one_word": True,
+    }
+
+
 def _detokenize(tokens):
     text = " ".join(tokens)
     text = text.replace(" .", ".").replace(" ?", "?").replace(" !", "!")

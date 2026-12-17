@@ -12,7 +12,7 @@ var state = {
   samples: [],
   challenges: [],
   results: null,
-  lastRun: { story: "", question: "", proposed: null, lstm: null },
+  lastRun: { story: "", question: "", proposed: null, lstm: null, gemini: null },
   currentHop: 2,
   replayTimer: null,
   whatif: { sample: null, original: null, edited: null }
@@ -48,25 +48,38 @@ function predict(model, story, question) {
 
 function renderResultCard(model, result) {
   var isProposed = model === "proposed";
+  var isGemini = model === "gemini";
   var topFact = "";
   if (isProposed && result.explanation) {
     topFact = '<div class="top-fact">Supporting fact, final hop attention ' +
       pct(result.explanation.top_sentence_attention) + ':<br><strong>' +
       esc(result.explanation.top_sentence) + "</strong></div>";
   }
-  if (!isProposed && result.attention_note) {
+  if (model === "lstm" && result.attention_note) {
     topFact = '<div class="top-fact">' + esc(result.attention_note) + "</div>";
   }
-  return '<article class="card result-card ' + model + '">' +
-    '<div class="rc-head"><span class="rc-name"><span class="rc-dot" aria-hidden="true"></span>' +
-    (isProposed ? "Memory network" : "LSTM baseline") + "</span>" +
-    '<span class="rc-latency">' + result.latency_ms.toFixed(0) + " ms</span></div>" +
-    '<div class="rc-answer-block"><span class="rc-label">Predicted answer</span>' +
-    '<div class="result-answer">' + esc(result.prediction) + "</div></div>" +
+  if (isGemini) {
+    var facts = (result.retrieved_facts || []).map(function (f) {
+      return "<strong>" + esc(f) + "</strong>";
+    }).join("<br>");
+    topFact = '<div class="top-fact">Strict one-word answer. ' +
+      esc(result.source_note || "") +
+      (facts ? "<br><br>Retrieved facts:<br>" + facts : "") + "</div>";
+  }
+  var name = isProposed ? "Memory network" :
+    (isGemini ? "Random story, Gemini RAG" : "LSTM baseline");
+  var confidence = isGemini ? "" :
     '<div class="rc-conf"><div class="rc-conf-row"><span class="rc-label">Confidence</span>' +
     '<span class="rc-conf-val">' + pct(result.confidence) + "</span></div>" +
-    '<div class="conf-bar"><div class="conf-fill" style="width:' + (result.confidence * 100).toFixed(1) + '%"></div></div></div>' +
-    topFact + "</article>";
+    '<div class="conf-bar"><div class="conf-fill" style="width:' + (result.confidence * 100).toFixed(1) + '%"></div></div></div>';
+  return '<article class="card result-card ' + model + '">' +
+    '<div class="rc-head"><span class="rc-name"><span class="rc-dot" aria-hidden="true"></span>' +
+    name + "</span>" +
+    '<span class="rc-latency">' + result.latency_ms.toFixed(0) + " ms</span></div>" +
+    '<div class="rc-answer-block"><span class="rc-label">' +
+    (isGemini ? "One-word answer" : "Predicted answer") + '</span>' +
+    '<div class="result-answer">' + esc(result.prediction) + "</div></div>" +
+    confidence + topFact + "</article>";
 }
 
 function setRunBusy(busy) {
@@ -94,8 +107,11 @@ function runPlayground() {
     $("#resultCards").innerHTML = cards;
     var warnings = results[0].warnings || [];
     $("#runWarnings").innerHTML = warnings.map(function (w) { return "<p>" + esc(w) + "</p>"; }).join("");
-    if (state.lastRun.proposed) updateExplain(state.lastRun.proposed);
-    $("#reportBtn").disabled = false;
+    if (models.indexOf("proposed") !== -1 && state.lastRun.proposed) {
+      updateExplain(state.lastRun.proposed);
+    }
+    $("#reportBtn").disabled = models.indexOf("gemini") !== -1 &&
+      models.length === 1;
     setRunBusy(false);
   }).catch(function (err) {
     errorBox.textContent = err.message;
@@ -689,6 +705,18 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
   $("#runBtn").addEventListener("click", runPlayground);
+  var randomBtn = $("#randomExampleBtn");
+  if (randomBtn) randomBtn.addEventListener("click", function () {
+    $("#storyInput").value =
+      "John went to the park. Awais is in the library. " +
+      "Awais has the book. Maaz is in the university. " +
+      "Abbas has the racket. Abbas is in the laboratory.";
+    $("#questionInput").value = "Where is the book?";
+    state.modelChoice = "gemini";
+    $$(".seg-btn").forEach(function (b) {
+      b.classList.toggle("active", b.dataset.model === "gemini");
+    });
+  });
   $("#reportBtn").addEventListener("click", ensureBothThenReport);
   $$(".hop-btn").forEach(function (btn) {
     btn.addEventListener("click", function () { stopReplay(); setHop(Number(btn.dataset.hop)); });

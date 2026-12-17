@@ -79,7 +79,12 @@ What is inside:
   that story, hop by hop, not by a decoration animation.
 - Playground: real test story chips or your own story, a Proposed vs
   Baseline LSTM switcher with a compare mode, prediction, confidence
-  and latency for each model.
+  and latency for each model. A "Random story, Gemini" mode accepts
+  any names and places: facts are retrieved and answered in exactly
+  one word by Gemini when `GEMINI_API_KEY` is set in the server
+  environment (free key from Google AI Studio, see `.env.example`),
+  otherwise by the clearly labelled offline fallback. The key never
+  reaches the frontend and must never be committed.
 - Explainability: per sentence attention highlighting with the weight
   of each sentence shown as a mono alpha value, the decisive sentence
   in soft navy, synced with the 3D scene, plus a Hop Replay that steps

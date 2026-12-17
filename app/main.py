@@ -2,7 +2,14 @@
 
 Serves the single page frontend and four JSON endpoints:
 
-  POST /api/predict     {story, question, model: proposed | lstm}
+  POST /api/predict     {story, question,
+                         model: proposed | lstm | gemini}
+                        The gemini model is the random story mode:
+                        facts are retrieved and answered in exactly
+                        one word by Gemini when GEMINI_API_KEY is
+                        set on the server, otherwise by the labelled
+                        offline fallback. The key never reaches the
+                        frontend.
                         Proposed returns prediction, confidence, latency
                         and the attention of all 3 hops over the story
                         sentences. The LSTM returns prediction, confidence
@@ -55,15 +62,25 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/api/gemini-status")
+def gemini_status():
+    return services.gemini_status()
+
+
 @app.post("/api/predict")
 def predict(req: PredictRequest):
-    if req.model not in ("proposed", "lstm"):
+    if req.model not in ("proposed", "lstm", "gemini"):
         raise HTTPException(
             status_code=400,
-            detail="model must be 'proposed' or 'lstm'.",
+            detail="model must be 'proposed', 'lstm' or 'gemini'.",
         )
     try:
-        sentences, warnings = services.validate_input(req.story, req.question)
+        if req.model == "gemini":
+            sentences, warnings = services.validate_random_input(
+                req.story, req.question)
+        else:
+            sentences, warnings = services.validate_input(
+                req.story, req.question)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
@@ -71,6 +88,10 @@ def predict(req: PredictRequest):
             result = services.predict_proposed(sentences, req.question.strip())
             result["model"] = "proposed"
             result["sentences"] = sentences[-services.MAX_SENTENCES:]
+        elif req.model == "gemini":
+            result = services.predict_gemini(sentences, req.question.strip())
+            result["model"] = "gemini"
+            result["sentences"] = sentences
         else:
             result = services.predict_lstm(sentences, req.question.strip())
             result["model"] = "lstm"

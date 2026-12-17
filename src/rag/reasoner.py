@@ -16,11 +16,21 @@ Two implementations:
       replaces.
 
   LLMReasoner
-      Sends the retrieved facts + question to an LLM API
-      (OpenAI or Anthropic) using only the standard library.
-      Requires OPENAI_API_KEY or ANTHROPIC_API_KEY in the
-      environment; raises a clear error if neither is set. It is
-      never called with a fake key and its output is never faked.
+      Sends the retrieved facts + question to an LLM API using
+      only the standard library. Gemini is checked first because
+      it has a free tier (GEMINI_API_KEY or GOOGLE_API_KEY, from
+      Google AI Studio), then OpenAI, then Anthropic. The key
+      lives only in the server environment, never in frontend
+      code or in this repo. Raises a clear error if no key is
+      set. It is never called with a fake key and its output is
+      never faked.
+
+Strict one-word contract: the prompt demands exactly one word,
+and the reply is validated on the server before it can reach
+the frontend. A reply with more than one word, or a word that
+does not appear in the retrieved facts, is retried once with a
+correction prompt and then rejected, so the caller can fall
+back instead of showing a sentence or a hallucinated place.
 
 Plugging in an LLM = set one environment variable. Nothing else in
 the pipeline changes.
@@ -126,30 +136,66 @@ class ExtractiveFallbackReasoner:
         return ""
 
 
+_ONE_WORD = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+
+
+def strict_one_word(text, facts):
+    """Return the single answer word, or None if the reply breaks
+    the contract: more than one word, punctuation inside the word,
+    or a word that appears in none of the facts (hallucination).
+    The word "unknown" is allowed when the facts do not answer
+    the question, so the frontend still shows exactly one word.
+    """
+    cleaned = (text or "").strip().strip("\"'`").strip()
+    cleaned = cleaned.rstrip(".!?")
+    if not _ONE_WORD.match(cleaned):
+        return None
+    word = cleaned.lower()
+    if word == "unknown":
+        return word
+    fact_words = set()
+    for fact in facts:
+        fact_words.update(tokenize(fact))
+    return word if word in fact_words else None
+
+
 class LLMReasoner:
     """LLM reasoning over retrieved facts via a provider API.
 
-    Provider is chosen by which key is present:
+    Provider is chosen by which key is present, in this order:
+      GEMINI_API_KEY / GOOGLE_API_KEY -> Gemini (free tier,
+          default model gemini-2.5-flash, override GEMINI_MODEL)
       OPENAI_API_KEY    -> OpenAI chat completions (gpt-4o-mini)
       ANTHROPIC_API_KEY -> Anthropic messages (claude-haiku)
-    Model names can be overridden with RAG_LLM_MODEL.
+    RAG_LLM_MODEL overrides the model for any provider.
     """
 
     name = "llm"
 
     def __init__(self):
+        self.gemini_key = (os.environ.get("GEMINI_API_KEY")
+                           or os.environ.get("GOOGLE_API_KEY"))
         self.openai_key = os.environ.get("OPENAI_API_KEY")
         self.anthropic_key = os.environ.get("ANTHROPIC_API_KEY")
-        if not (self.openai_key or self.anthropic_key):
+        if not (self.gemini_key or self.openai_key
+                or self.anthropic_key):
             raise RuntimeError(
-                "No LLM API key in environment. Set OPENAI_API_KEY "
-                "or ANTHROPIC_API_KEY to use LLMReasoner, or use "
+                "No LLM API key in environment. Set GEMINI_API_KEY "
+                "(free, from Google AI Studio), OPENAI_API_KEY or "
+                "ANTHROPIC_API_KEY to use LLMReasoner, or use "
                 "ExtractiveFallbackReasoner.")
-        self.provider = "openai" if self.openai_key else "anthropic"
-        self.model = os.environ.get(
-            "RAG_LLM_MODEL",
-            "gpt-4o-mini" if self.provider == "openai"
-            else "claude-3-5-haiku-latest")
+        if self.gemini_key:
+            self.provider = "gemini"
+            default_model = os.environ.get(
+                "GEMINI_MODEL", "gemini-2.5-flash")
+        elif self.openai_key:
+            self.provider = "openai"
+            default_model = "gpt-4o-mini"
+        else:
+            self.provider = "anthropic"
+            default_model = "claude-3-5-haiku-latest"
+        self.model = os.environ.get("RAG_LLM_MODEL", default_model)
+        self.name = f"{self.provider}:{self.model}"
 
     @staticmethod
     def build_prompt(question, facts):
@@ -161,18 +207,54 @@ class LLMReasoner:
             "list override earlier ones.\n\n"
             f"Facts:\n{numbered}\n\n"
             f"Question: {question}\n\n"
-            "Answer with exactly one word: the place name. "
-            "No explanation."
+            "Reply with exactly one word and nothing else: the "
+            "single place name that answers the question, copied "
+            "exactly from the facts. No sentence, no punctuation, "
+            "no explanation, no extra words. If the facts do not "
+            "answer the question, reply with the one word: unknown"
         )
+
+    def _call(self, prompt):
+        if self.provider == "gemini":
+            return self._call_gemini(prompt)
+        if self.provider == "openai":
+            return self._call_openai(prompt)
+        return self._call_anthropic(prompt)
 
     def answer(self, question, facts):
         prompt = self.build_prompt(question, facts)
-        if self.provider == "openai":
-            text = self._call_openai(prompt)
-        else:
-            text = self._call_anthropic(prompt)
-        tokens = tokenize(text)
-        return tokens[0] if tokens else ""
+        word = strict_one_word(self._call(prompt), facts)
+        if word is not None:
+            return word
+        # One correction retry, then reject so the caller falls
+        # back rather than showing more than one word.
+        retry = (prompt + "\n\nYour previous reply broke the "
+                 "rule. Reply again with exactly one word only, "
+                 "copied from the facts, or the one word: unknown")
+        word = strict_one_word(self._call(retry), facts)
+        if word is None:
+            raise ValueError(
+                "LLM reply was not a strict one-word answer "
+                "grounded in the facts.")
+        return word
+
+    def _call_gemini(self, prompt):
+        model = self.model.removeprefix("models/")
+        data = self._post_json(
+            "https://generativelanguage.googleapis.com/v1beta/"
+            f"models/{model}:generateContent",
+            {"contents": [{"parts": [{"text": prompt}]}],
+             "generationConfig": {
+                 "temperature": 0,
+                 "maxOutputTokens": 16,
+                 "responseMimeType": "text/plain",
+                 "thinkingConfig": {"thinkingBudget": 0},
+             }},
+            {"x-goog-api-key": self.gemini_key},
+        )
+        parts = (data.get("candidates", [{}])[0]
+                 .get("content", {}).get("parts", []))
+        return "".join(p.get("text", "") for p in parts)
 
     def _post_json(self, url, payload, headers):
         request = urllib.request.Request(

@@ -122,3 +122,32 @@ def test_predict_lstm_has_no_attention():
     assert body["prediction"] == "office"
     assert body["attention"] is None
     assert "no attention" in body["attention_note"]
+
+
+def test_predict_gemini_random_story_one_word_fallback(monkeypatch):
+    for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY",
+                "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    res = client.post("/api/predict", json={
+        "story": ("John went to the park. Awais is in the library. "
+                  "Awais has the book. Maaz is in the university. "
+                  "Abbas has the racket. Abbas is in the laboratory."),
+        "question": "Where is the book?",
+        "model": "gemini",
+    })
+    assert res.status_code == 200
+    body = res.json()
+    assert body["prediction"] == "library"
+    assert len(body["prediction"].split()) == 1
+    assert body["one_word"] is True
+    assert body["source"] == "fallback"
+    assert body["confidence"] is None
+    assert "Awais has the book." in body["retrieved_facts"]
+
+
+def test_gemini_status_never_exposes_key(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    body = client.get("/api/gemini-status").json()
+    assert body == {"configured": True, "provider": "gemini",
+                    "model": "gemini-2.5-flash"}
+    assert "test-key-not-real" not in str(body)
