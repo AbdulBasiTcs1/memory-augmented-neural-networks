@@ -116,3 +116,23 @@ def test_gemini_reasoner_mocked_strict_one_word():
             prompt = call.call_args_list[0].args[0]
             assert "exactly one word" in prompt
             assert "Awais is in the library." in prompt
+
+
+def test_fallback_answers_who_and_what_questions():
+    pipeline = RAGPipeline()
+    story = ["Awais is in the library.", "Awais has the book.",
+             "Maaz is in the university.", "Abbas has the racket."]
+    assert pipeline.answer(story, "Who has the book?") == "awais"
+    assert pipeline.answer(story, "What does Abbas have?") == "racket"
+    assert pipeline.answer(story, "Who is in the university?") == "maaz"
+
+
+def test_prompt_is_not_place_only_and_yes_no_allowed():
+    from src.rag import strict_one_word
+
+    prompt = LLMReasoner.build_prompt(
+        "Who has the book?", ["Awais has the book."])
+    assert "person, place, object" in prompt
+    assert "single place name" not in prompt
+    assert strict_one_word("yes", ["Awais has the book."]) == "yes"
+    assert strict_one_word("no", ["Awais has the book."]) == "no"

@@ -54,6 +54,10 @@ _DROP = re.compile(
     r"^(\w+) (?:dropped|left|discarded|put down) (?:the )?(\w+)"
     r"(?: there)?$")
 _WHERE_PERSON = re.compile(r"^where is (\w+)$")
+_WHO_HAS = re.compile(r"^who (?:has|holds|is holding|picked up) (?:the )?(\w+)$")
+_WHAT_HAS = re.compile(
+    r"^what (?:does (\w+) have|is (\w+) (?:holding|carrying))$")
+_WHO_IN = re.compile(r"^who is in (?:the )?(\w+)$")
 _WHERE_OBJECT = re.compile(r"^where is the (\w+)$")
 _WHERE_BEFORE = re.compile(r"^where was the (\w+) before the (\w+)$")
 
@@ -133,25 +137,40 @@ class ExtractiveFallbackReasoner:
         m = _WHERE_PERSON.match(q)
         if m:
             return person_location.get(m.group(1), "")
+        m = _WHO_HAS.match(q)
+        if m:
+            return object_holder.get(m.group(1)) or ""
+        m = _WHAT_HAS.match(q)
+        if m:
+            person = m.group(1) or m.group(2)
+            held = [obj for obj, holder in object_holder.items()
+                    if holder == person]
+            return held[-1] if held else ""
+        m = _WHO_IN.match(q)
+        if m:
+            people = [person for person, place
+                      in person_location.items() if place == m.group(1)]
+            return people[-1] if people else ""
         return ""
 
 
-_ONE_WORD = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+_ONE_WORD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 
 def strict_one_word(text, facts):
     """Return the single answer word, or None if the reply breaks
     the contract: more than one word, punctuation inside the word,
     or a word that appears in none of the facts (hallucination).
-    The word "unknown" is allowed when the facts do not answer
-    the question, so the frontend still shows exactly one word.
+    The words "unknown", "yes" and "no" are allowed even though
+    they may not appear in the facts, so yes/no questions and
+    unanswerable questions still show exactly one word.
     """
     cleaned = (text or "").strip().strip("\"'`").strip()
     cleaned = cleaned.rstrip(".!?")
     if not _ONE_WORD.match(cleaned):
         return None
     word = cleaned.lower()
-    if word == "unknown":
+    if word in {"unknown", "yes", "no"}:
         return word
     fact_words = set()
     for fact in facts:
@@ -207,11 +226,18 @@ class LLMReasoner:
             "list override earlier ones.\n\n"
             f"Facts:\n{numbered}\n\n"
             f"Question: {question}\n\n"
-            "Reply with exactly one word and nothing else: the "
-            "single place name that answers the question, copied "
-            "exactly from the facts. No sentence, no punctuation, "
-            "no explanation, no extra words. If the facts do not "
-            "answer the question, reply with the one word: unknown"
+            "Work out the answer silently from the facts: follow "
+            "who holds what, who moves where, what is dropped, "
+            "and let later facts override earlier ones. Then "
+            "reply with exactly one word and nothing else. The "
+            "one word may be a person, place, object, colour, "
+            "number or any other single word copied exactly from "
+            "the facts, whichever answers the question. For a "
+            "yes or no question, reply with the one word yes or "
+            "the one word no. No sentence, no punctuation, no "
+            "explanation, no extra words. If the facts do not "
+            "answer the question, or the true answer needs more "
+            "than one word, reply with the one word: unknown"
         )
 
     def _call(self, prompt):
